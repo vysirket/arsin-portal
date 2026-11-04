@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 MDB=$(realpath "${1:?Kullanım: bash deploy/aktar.sh /yol/data.mdb}")
 [ -f "$MDB" ] || { echo "Dosya yok: $MDB"; exit 1; }
-read -r -p "Portaldaki tüm firma verisi silinip Access'ten yeniden aktarılacak (kullanıcılar korunur). Devam? [e/H] " C
+read -r -p "Portaldaki tüm firma verisi silinip Access'ten yeniden aktarılacak (kullanıcılar korunur). Devam? [e/H] " C < /dev/tty
 [ "$C" = "e" ] || [ "$C" = "E" ] || { echo "Vazgeçildi."; exit 0; }
 bash "$(dirname "$0")/yedekle.sh" || true
 chmod a+r "$MDB"

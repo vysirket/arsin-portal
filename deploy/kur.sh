@@ -19,20 +19,36 @@ CADDYFILE=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/etc/caddy
 say "Caddy: $CADDY · ağ: $NET · Caddyfile: ${CADDYFILE:-?}"
 
 # 2) .env
+alan_adi_gecerli() { [[ "$1" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)+$ ]]; }
+# Eski/bozuk .env: alan adı satırı geçersizse düzelt
+if [ -f .env ]; then
+  ESKI=$(grep -m1 '^ARSIN_DOMAIN=' .env | cut -d= -f2- | tr -d '"')
+  if ! alan_adi_gecerli "$ESKI"; then
+    echo "UYARI: .env içindeki alan adı geçersiz ('$ESKI'); düzeltiliyor."
+    DOM=""
+    until alan_adi_gecerli "$DOM"; do read -r -p "Portal alan adı [arsin.ylmzveli.uk]: " DOM < /dev/tty; DOM=${DOM:-arsin.ylmzveli.uk}; done
+    sed -i "s|^ARSIN_DOMAIN=.*|ARSIN_DOMAIN=\"$DOM\"|" .env
+  fi
+fi
 if [ ! -f .env ]; then
-  read -r -p "Portal alan adı [arsin.ylmzveli.uk]: " DOM; DOM=${DOM:-arsin.ylmzveli.uk}
+  DOM=""
+  until alan_adi_gecerli "$DOM"; do
+    read -r -p "Portal alan adı [arsin.ylmzveli.uk]: " DOM < /dev/tty; DOM=${DOM:-arsin.ylmzveli.uk}
+    alan_adi_gecerli "$DOM" || echo "Geçersiz alan adı: $DOM"
+  done
   cat > .env <<ENV
-ARSIN_DOMAIN=$DOM
-POSTGRES_PASSWORD=$(openssl rand -hex 24)
-SESSION_SECRET=$(openssl rand -hex 48)
-GATEWAY_NETWORK=$NET
+ARSIN_DOMAIN="$DOM"
+POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+SESSION_SECRET="$(openssl rand -hex 48)"
+GATEWAY_NETWORK="$NET"
 ENV
   chmod 600 .env
   say ".env oluşturuldu (parolalar rastgele üretildi)."
 else
-  grep -q '^GATEWAY_NETWORK=.\+' .env || sed -i "s/^GATEWAY_NETWORK=.*/GATEWAY_NETWORK=$NET/" .env
+  grep -q '^GATEWAY_NETWORK=..' .env || sed -i "s/^GATEWAY_NETWORK=.*/GATEWAY_NETWORK=\"$NET\"/" .env
 fi
-set -a; . ./.env; set +a
+# .env çalıştırılmaz, yalnız değerler okunur
+ARSIN_DOMAIN=$(grep -m1 '^ARSIN_DOMAIN=' .env | cut -d= -f2- | tr -d '"')
 
 # 3) Portalı başlat
 say "Portal container'ları kuruluyor..."
