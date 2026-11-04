@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Özet{% endblock %}
+{% block icerik %}
+<div class="head">
+  <div><h1>Bölge özeti</h1><p>Arsin OSB firma, parsel ve istihdam bilgilerinin güncel durumu</p></div>
+  <div class="actions"><a class="btn pri" href="/firmalar/yeni">+ Yeni firma</a></div>
+</div>
+
+<div class="grid g4">
+  <a class="card kpi" href="/firmalar" style="color:inherit;text-decoration:none">
+    <div class="l">Firma</div><div class="v">{{ k.firma }}</div>
+    <div class="s">{{ k.uretimde }} üretimde · {{ k.yatirimda }} yatırımda · {{ k.durdu }} durdu</div>
+  </a>
+  <a class="card kpi" href="/parseller" style="color:inherit;text-decoration:none">
+    <div class="l">Parsel</div><div class="v">{{ p.parsel }}</div>
+    <div class="s">{{ p.kiraci }} kiracı kullanımında · {{ p.tapu }} tapulu</div>
+  </a>
+  <div class="card kpi">
+    <div class="l">Toplam arsa alanı</div><div class="v">{{ p.alan|sayi }} m²</div>
+    <div class="s">Kapalı alan {{ p.kapali|sayi }} m²</div>
+  </div>
+  <div class="card kpi">
+    <div class="l">İstihdam</div><div class="v">{{ k.calisan|sayi }}</div>
+    <div class="s">{{ k.kadin|sayi }} kadın çalışan · ihracat ${{ k.ihracat|sayi }}</div>
+  </div>
+</div>
+
+<div class="grid g-ozet" style="margin-top:16px">
+  <div class="card">
+    <h2>Firma durumu</h2>
+    {% set renk = {'uretimde':'#2f7a6c','insaat':'#4a78b5','proje':'#8aa9d6','durdu':'#c0574f','belirsiz':'#c9cec9'} %}
+    <div class="bar">{% for d in durumlar %}<i style="width:{{ 100*d.n/k.firma }}%;background:{{ renk[d.durum] }}"></i>{% endfor %}</div>
+    <div class="legend">{% for d in durumlar %}<a href="/firmalar?durum={{ d.durum }}" style="color:inherit"><span style="--c:{{ renk[d.durum] }}">{{ DURUMLAR[d.durum] }} <b>{{ d.n }}</b></span></a>{% endfor %}</div>
+
+    <h2 style="margin-top:22px">Sektörel dağılım</h2>
+    {% set maks = sektorler[0].n if sektorler else 1 %}
+    {% for s in sektorler %}
+    <div class="hbar">
+      <a href="/firmalar?sektor={{ s.id }}" style="color:inherit">{{ s.ad }}</a>
+      <div class="track"><i style="width:{{ 100*s.n/maks }}%"></i></div>
+      <div class="n small" style="text-align:right">{{ s.n }}</div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <h2>Takip gerektirenler</h2>
+      <div class="alert-list">
+        <a class="w" href="/firmalar?durum=uretimde&eksik=isyeri_ruhsati">Üretimde ama işyeri ruhsatı yok <b>{{ eksik.ruhsatsiz }}</b></a>
+        <a class="w" href="/firmalar?eksik=imara_aykiri">İmara aykırı yapılaşma <b>{{ eksik.imar }}</b></a>
+        <a href="/firmalar?eksik=eski">2 yıldır güncellenmemiş kayıt <b>{{ eksik.eski }}</b></a>
+        <a href="/veri-kontrol">Veri kontrol listesi <b>→</b></a>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Son güncellenenler</h2>
+      <div class="alert-list">
+        {% for f in son %}<a href="/firmalar/{{ f.id }}"><span>{{ f.unvan }}</span><span class="small">{{ f.guncelleyen or '' }}</span></a>{% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

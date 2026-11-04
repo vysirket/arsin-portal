@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Giriş · Arsin OSB Yatırımcı Portalı</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="login">
+  <form class="box" method="post" action="/giris">
+    <div class="brand" style="padding:0"><div class="logo" style="background:var(--accent);color:#fff">AOSB</div></div>
+    <h1>Yatırımcı Portalı</h1>
+    <p>Trabzon Arsin Organize Sanayi Bölgesi</p>
+    {% if hata %}<div class="err">{{ hata }}</div>{% endif %}
+    <label class="f">Kullanıcı adı<input type="text" name="kullanici_adi" autocomplete="username" required autofocus></label>
+    <label class="f">Parola<input type="password" name="parola" autocomplete="current-password" required></label>
+    <button class="btn pri">Giriş yap</button>
+  </form>
+</div>
+</body>
+</html>

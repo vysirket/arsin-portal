@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Veri kontrol{% endblock %}
+{% block icerik %}
+<div class="head"><div><h1>Veri kontrol</h1><p>Access'ten aktarımda düzeltilen ve OSB'nin teyit etmesi gereken kayıtlar</p></div></div>
+
+<div class="card" style="margin-bottom:16px">
+  <h2>Birleştirilen firmalar ({{ birlesen|length }})</h2>
+  <p class="small" style="margin-top:-6px">Access'te aynı firma her parsel için ayrı satır olarak girilmişti. Bunlar tek firma altında birleştirildi, her satır bir parsel oldu. Doğruluğunu kontrol edin.</p>
+  <div class="tw" style="border:0"><table class="t">
+    <thead><tr><th>Firma</th><th class="n">Parsel</th><th>Access'teki satırlar</th></tr></thead>
+    <tbody>{% for r in birlesen %}<tr><td><a class="firm" href="/firmalar/{{ r.id }}">{{ r.unvan }}</a></td><td class="n">{{ r.parsel }}</td><td class="sub">{{ r.birlesen_kayitlar }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+
+<div class="grid g3">
+  {% for baslik, liste, aciklama in [('Durumu belirtilmemiş', durumsuz, 'Üretimde / inşaat / proje / durdu işaretlerinin hiçbiri seçili değil.'), ('Parsel bilgisi yok', parselsiz, 'Ada, parsel ve alan bilgisi girilmemiş.'), ('Sektörü yok', sektorsuz, 'Sektör seçilmemiş; sektörel raporlarda görünmez.')] %}
+  <div class="card">
+    <h2>{{ baslik }} ({{ liste|length }})</h2>
+    <p class="small" style="margin-top:-6px">{{ aciklama }}</p>
+    <div class="alert-list" style="max-height:360px;overflow:auto">{% for r in liste %}<a href="/firmalar/{{ r.id }}/duzenle"><span>{{ r.unvan }}</span><span class="small">düzenle</span></a>{% endfor %}</div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

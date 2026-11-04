@@ -1,0 +1,13 @@
+<label class="f">Ada<input type="text" name="ada" value="{{ p.ada or '' }}"></label>
+<label class="f">Parsel<input type="text" name="parsel" value="{{ p.parsel or '' }}"></label>
+<label class="f">Pafta<input type="text" name="pafta" value="{{ p.pafta or '' }}"></label>
+<label class="f">Arsa alanı (m²)<input type="text" name="alan_m2" value="{{ p.alan_m2|sayi(2) if p.alan_m2 }}"></label>
+<label class="f">Kapalı alan (m²)<input type="text" name="kapali_alan_m2" value="{{ p.kapali_alan_m2|sayi(2) if p.kapali_alan_m2 }}"></label>
+<label class="f">Adres kodu<input type="text" name="adres_kodu" value="{{ p.adres_kodu or '' }}"></label>
+<label class="f">Kullanım<select name="kullanim"><option value="malik">Mal sahibi</option><option value="kiraci" {{ 'selected' if p.kullanim=='kiraci' }}>Kiracı</option></select></label>
+<label class="f w2">Kiralayan (kiracıysa)<input type="text" name="kiralayan" value="{{ p.kiralayan or '' }}"></label>
+<label class="f">m² birim fiyat<input type="text" name="m2_birim_fiyat" value="{{ p.m2_birim_fiyat|sayi(2) if p.m2_birim_fiyat }}"></label>
+<label class="f">Yıllık borç<input type="text" name="yillik_borc" value="{{ p.yillik_borc|sayi(2) if p.yillik_borc }}"></label>
+<label class="f">Aylık borç<input type="text" name="aylik_borc" value="{{ p.aylik_borc|sayi(2) if p.aylik_borc }}"></label>
+<label class="cb"><input type="checkbox" name="tapu_alindi" {{ 'checked' if p.tapu_alindi }}> Tapu alındı</label>
+<div class="w2" style="display:flex;justify-content:flex-end;align-items:end"><button class="btn pri sm">Parseli kaydet</button></div>

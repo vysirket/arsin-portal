@@ -1,0 +1,66 @@
+# Arsin OSB Yatırımcı Portalı
+
+Trabzon Arsin OSB'nin Access veritabanının (`data.mdb`) yerini alan web uygulaması.
+FastAPI + PostgreSQL + sunucu tarafı sayfalar (Noven Gateway ile aynı teknoloji).
+
+## Neler var
+
+| Bölüm | İçerik |
+|---|---|
+| Özet | Firma, parsel, alan, istihdam rakamları; durum ve sektör dağılımı; takip gerektirenler |
+| Firmalar | Arama, filtre (durum, sektör, malik/kiracı, eksik belge), Excel; firma kartı ve düzenleme, değişiklik geçmişi |
+| Firma kartı | İletişim, NACE, ticaret sicil, parseller, ruhsat/izinler, çevre, istihdam, dış ticaret, **yıllara göre veriler + grafik** |
+| Hazır listeler | 13 liste: adres, üretimdeki firmalar, sektörel dağılım (×3), ithalat-ihracat-kapasite, tapu, çalışanlar, parsel, kiracılar, arsa tahsisi, adres kodu, firma isimleri — yazdır/PDF ve Excel |
+| Etiketler | 6 grup (tüm firmalar, üretimdekiler, parsel sahipleri, Arsin protokol, Trabzon protokol, Yönetim Kurulu) × 3 etiket kağıdı (A4 3×7, 3×8, 2×7) |
+| İstatistik | Son 5 yılın çalışan, kadın çalışan ve ihracat toplamları |
+| Rehber | Protokol, basın, yönetim kurulu, kurumlar, telefon rehberi |
+| Eğitimler | Eğitim / toplantı kayıtları (ekle, düzenle) |
+| Veri kontrol | Access aktarımında birleştirilen ve eksik kayıtlar |
+
+## Sunucuya kurulum (Noven Gateway'in çalıştığı sunucu)
+
+Portal, Gateway'den **ayrı bir Docker projesidir**: kendi veritabanı ve volume'u vardır, Gateway'in
+container'larına, `.env`'ine ve veritabanına dokunmaz. Tek ortak nokta Caddy'dir: `kur.sh`, Gateway
+Caddyfile'ının **sonuna** portal için bir site bloğu ekler (önce yedek alır, `caddy validate` ile doğrular,
+hata olursa eski haline getirir).
+
+Ön koşul: alan adının (ör. `arsin.ylmzveli.uk`) DNS A kaydı sunucunun IP'sine yönlenmiş olmalı.
+
+```bash
+# 1) Kodu indir
+cd /opt && git clone https://github.com/vysirket/arsin-portal.git && cd arsin-portal
+
+# 2) Kur (alan adını sorar, parolaları kendisi üretir, Caddy'ye bloğu ekler)
+bash deploy/kur.sh
+
+# 3) Access verisini aktar (data.mdb'yi önce sunucuya kopyalayın, ör. WinSCP ile /root/data.mdb)
+bash deploy/aktar.sh /root/data.mdb
+
+# 4) Yönetici kullanıcı
+docker compose exec app python -m app.cli kullanici-ekle --kullanici veli --ad "Veli Yılmaz" --rol yonetici
+```
+
+Günlük işler:
+
+| İş | Komut |
+|---|---|
+| Güncelleme | `bash deploy/guncelle.sh` |
+| Yedek | `bash deploy/yedekle.sh` (yedekler/ klasörü, 14 gün) |
+| Günlük | `docker compose logs --tail 50 app` |
+| Sunucu içinden deneme | `curl http://127.0.0.1:8100/saglik` |
+| Caddy bloğunu kaldırma (geri alma) | `bash deploy/caddy-kaldir.sh` |
+| Portalı tamamen durdurma | `docker compose down` (veri volume'da kalır) |
+
+> `data.mdb` ve `.env` GitHub'a gönderilmez (`.gitignore`). Access verisinde kişisel bilgiler var;
+> aktarımdan sonra `data.mdb`'yi sunucudan silin. Portal şifreleri aktarımda bcrypt ile özetlenir.
+
+## Geliştirme
+
+```bash
+pip install -r requirements.txt
+export DATABASE_URL=postgresql://arsin:arsin@localhost:5432/arsin_portal
+python -m app.cli migrate
+python -m app.access_import /yol/data.mdb --sifirla   # mdbtools gerekir
+python -m app.cli kullanici-ekle --kullanici demo --ad "Demo" --rol yonetici
+uvicorn app.main:app --reload --port 8010
+```

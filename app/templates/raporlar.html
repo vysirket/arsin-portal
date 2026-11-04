@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Raporlar{% endblock %}
+{% block icerik %}
+<div class="head">
+  <div><h1>Hazır listeler</h1><p>OSB'nin istediği listeler. Her biri ekranda açılır, yazdırılır veya Excel'e aktarılır.</p></div>
+</div>
+<div class="report-grid">
+  {% for kod, r in raporlar.items() %}
+  <div class="card report-card">
+    <div>
+      <a class="firm" href="/raporlar/{{ kod }}">{{ r.baslik }}</a>
+      <p class="small" style="margin:4px 0 0">{{ r.aciklama }}</p>
+    </div>
+    <div class="report-foot">
+      <span class="small">{{ sayilar[kod] }} kayıt</span>
+      <span class="actions">
+        <a class="btn sm" href="/raporlar/{{ kod }}">Aç / Yazdır</a>
+        <a class="btn sm" href="/raporlar/{{ kod }}/excel">Excel</a>
+      </span>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

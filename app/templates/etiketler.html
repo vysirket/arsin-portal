@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Etiketler{% endblock %}
+{% block icerik %}
+<div class="head">
+  <div><h1>Etiket baskısı</h1><p>Grubu ve etiket kağıdını seçin; açılan sayfayı yazdırın. Yazdırırken ölçek <b>%100</b> (Gerçek boyut) olmalı.</p></div>
+</div>
+<form class="card" method="get" action="/etiketler/bas" target="_blank" style="max-width:760px">
+  <h2>Kime basılacak?</h2>
+  <div class="choice-grid">
+    {% for k, v in gruplar.items() %}
+    <label class="choice"><input type="radio" name="grup" value="{{ k }}" {{ 'checked' if loop.first }}><span><b>{{ v }}</b><span class="small">{{ sayilar[k] }} etiket</span></span></label>
+    {% endfor %}
+  </div>
+  <h2 style="margin-top:18px">Etiket kağıdı</h2>
+  <div class="choice-grid">
+    {% for k, o in olculer.items() %}
+    <label class="choice"><input type="radio" name="olcu" value="{{ k }}" {{ 'checked' if loop.first }}><span><b>{{ o[0].split(' (')[0] }}</b><span class="small">{{ o[0].split('(')[1].rstrip(')') }}</span></span></label>
+    {% endfor %}
+  </div>
+  <div class="form-grid" style="margin-top:16px;grid-template-columns:1fr 1fr">
+    <label class="cb"><input type="checkbox" name="yetkili" checked> Firma etiketlerinde “Sn. yetkili adı” satırı olsun</label>
+    <label class="f">Yarım kalmış sayfada atlanacak etiket sayısı<input type="number" name="bos" value="0" min="0" max="23"></label>
+  </div>
+  <div style="margin-top:16px;display:flex;justify-content:flex-end"><button class="btn pri">Etiketleri hazırla</button></div>
+</form>
+{% endblock %}

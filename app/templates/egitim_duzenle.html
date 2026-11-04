@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Eğitimi düzenle' if e.id else 'Yeni eğitim' }}{% endblock %}
+{% block icerik %}
+<div class="head"><div><div class="small"><a href="/egitimler">← Eğitimler</a></div>
+<h1 style="margin-top:6px">{{ 'Eğitim / toplantı kaydı' if e.id else 'Yeni eğitim / toplantı' }}</h1></div></div>
+<form method="post" action="/egitimler/kaydet" class="card" style="max-width:760px">
+  <input type="hidden" name="id" value="{{ e.id or '' }}">
+  <div class="form-grid" style="grid-template-columns:1fr 1fr">
+    <label class="f">Tarih<input type="date" name="baslangic" value="{{ e.baslangic or '' }}" required></label>
+    <label class="f">Katılımcı sayısı<input type="number" min="0" name="katilimci_sayisi" value="{{ e.katilimci_sayisi if e.katilimci_sayisi is not none else '' }}"></label>
+    <label class="f w2" style="grid-column:span 2">Firma / Kurum adı<input type="text" name="firma_adi" value="{{ e.firma_adi or '' }}"></label>
+    <label class="f" style="grid-column:span 2">Eğitim / Toplantı adı<input type="text" name="konu" value="{{ e.konu or '' }}" required></label>
+    <label class="f" style="grid-column:span 2">Açıklama (isteğe bağlı)<textarea name="aciklama">{{ e.aciklama or '' }}</textarea></label>
+  </div>
+  <div style="display:flex;justify-content:space-between;margin-top:14px">
+    <span></span>
+    <span class="actions"><a class="btn" href="/egitimler">Vazgeç</a><button class="btn pri">Kaydet</button></span>
+  </div>
+</form>
+{% if e.id %}
+<form method="post" action="/egitimler/{{ e.id }}/sil" onsubmit="return confirm('Bu kayıt silinsin mi?')" style="margin-top:12px"><button class="btn sm danger">Kaydı sil</button></form>
+{% endif %}
+{% endblock %}

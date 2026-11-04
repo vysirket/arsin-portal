@@ -1,0 +1,36 @@
+{# Tek seri sütun grafiği (sunucu tarafında SVG). veriler: [(etiket, değer veya None)] #}
+{% macro sutun(veriler, birim='', ondalik=0, yukseklik=200) -%}
+{%- set iki_satir = (veriler | map(attribute=0) | select('in', '|') | list | length) > 0 if false else ((veriler[0][0] ~ '').find('|') >= 0 if veriler else false) -%}
+{%- set W = 560 -%}{%- set H = yukseklik -%}{%- set sol = 56 -%}{%- set alt = 40 if iki_satir else 26 -%}{%- set ust = 16 -%}
+{%- set degerler = veriler | map(attribute=1) | select | list -%}
+{%- set maks = (degerler | max) if degerler else 0 -%}
+{%- set adim = guzel_adim(maks | float) -%}
+{%- set tavan = adim * 4 -%}
+{%- set n = veriler | length -%}
+{%- set bw = (W - sol - 8) / n -%}
+<svg viewBox="0 0 {{ W }} {{ H }}" class="chart" role="img" preserveAspectRatio="xMidYMid meet">
+  {% for i in range(5) %}
+    {%- set y = H - alt - (H - alt - ust) * i / 4 -%}
+    <line x1="{{ sol }}" x2="{{ W - 8 }}" y1="{{ y }}" y2="{{ y }}" class="{{ 'base' if i == 0 else 'grid' }}"/>
+    <text x="{{ sol - 8 }}" y="{{ y + 4 }}" text-anchor="end" class="ax">{{ (adim * i) | kisa }}</text>
+  {% endfor %}
+  {% for et, v in veriler %}
+    {%- set x = sol + bw * loop.index0 + bw * 0.22 -%}
+    {%- set w = bw * 0.56 -%}
+    {%- set h = ((v or 0) / tavan * (H - alt - ust)) if tavan else 0 -%}
+    {%- set y0 = H - alt -%}
+    <g class="bar">
+      <title>{{ et | replace('|', ' – ') }}: {{ v | sayi(ondalik) if v is not none else 'veri yok' }}{{ ' ' ~ birim if v is not none and birim }}</title>
+      <rect x="{{ x - 4 }}" y="{{ ust }}" width="{{ w + 8 }}" height="{{ H - alt - ust }}" fill="transparent"/>
+      {% if v %}
+      {%- set r = [4, h, w / 2] | min -%}
+      <path d="M{{ x }},{{ y0 }} V{{ y0 - h + r }} Q{{ x }},{{ y0 - h }} {{ x + r }},{{ y0 - h }} H{{ x + w - r }} Q{{ x + w }},{{ y0 - h }} {{ x + w }},{{ y0 - h + r }} V{{ y0 }} Z" class="fill"/>
+      {% endif %}
+      {% if loop.last and v %}<text x="{{ x + w / 2 }}" y="{{ y0 - h - 6 }}" text-anchor="middle" class="val">{{ v | sayi(ondalik) }}</text>{% endif %}
+      {%- set p = (et ~ '').split('|') -%}
+      <text x="{{ x + w / 2 }}" y="{{ H - alt + 17 }}" text-anchor="middle" class="ax">{{ p[0] }}</text>
+      {% if p|length > 1 %}<text x="{{ x + w / 2 }}" y="{{ H - alt + 31 }}" text-anchor="middle" class="ax sub">{{ p[1] }}</text>{% endif %}
+    </g>
+  {% endfor %}
+</svg>
+{%- endmacro %}

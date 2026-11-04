@@ -1,0 +1,6 @@
+.env
+*.mdb
+*.accdb
+yedekler/
+__pycache__/
+*.pyc

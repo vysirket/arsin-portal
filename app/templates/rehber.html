@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Rehber{% endblock %}
+{% block icerik %}
+<div class="head">
+  <div><h1>Rehber</h1><p>Protokol, basın, yönetim kurulu, kurumlar ve telefon rehberi tek yerde</p></div>
+  <div class="actions"><a class="btn" href="{{ excel_url }}">Excel'e aktar</a></div>
+</div>
+<div class="tabs">
+  <a href="/rehber?sekme=kisiler" class="{{ 'on' if sekme=='kisiler' }}">Kişiler<span class="c">{{ sayilar.kisiler }}</span></a>
+  <a href="/rehber?sekme=kurumlar" class="{{ 'on' if sekme=='kurumlar' }}">Kurumlar<span class="c">{{ sayilar.kurumlar }}</span></a>
+  <a href="/rehber?sekme=telefonlar" class="{{ 'on' if sekme=='telefonlar' }}">Telefon rehberi<span class="c">{{ sayilar.telefonlar }}</span></a>
+</div>
+<form class="filters" method="get">
+  <input type="hidden" name="sekme" value="{{ sekme }}">
+  <input type="search" name="ara" value="{{ f.ara or '' }}" placeholder="Ara…">
+  {% if sekme=='kisiler' %}
+  <select name="grup" onchange="this.form.submit()"><option value="">Tüm gruplar</option>{% for g in gruplar %}<option {{ 'selected' if f.grup==g }}>{{ g }}</option>{% endfor %}</select>
+  {% elif sekme=='kurumlar' %}
+  <select name="tur" onchange="this.form.submit()"><option value="">Tüm türler</option>{% for t in turler %}<option {{ 'selected' if f.tur==t }}>{{ t }}</option>{% endfor %}</select>
+  {% endif %}
+  <button class="btn">Ara</button>
+</form>
+<p class="count">{{ rows|length }} kayıt</p>
+<div class="tw">
+<table class="t">
+{% if sekme=='kisiler' %}
+  <thead><tr><th>Ad soyad</th><th>Ünvan</th><th>Adres</th><th>Gruplar</th></tr></thead>
+  <tbody>{% for r in rows %}<tr><td class="firm">{{ r.ad_soyad }}</td><td>{{ r.unvan or '' }}{% if r.kurum %}<div class="small">{{ r.kurum }}</div>{% endif %}</td><td class="sub">{{ [r.adres, r.sehir]|select|join(' · ') }}</td><td>{% for g in r.gruplar %}<span class="pill grup">{{ g }}</span> {% endfor %}</td></tr>{% endfor %}</tbody>
+{% elif sekme=='kurumlar' %}
+  <thead><tr><th>Kurum</th><th>Tür</th><th>Yetkili</th><th>Telefon</th><th>E-posta</th><th>Şehir</th></tr></thead>
+  <tbody>{% for r in rows %}<tr><td class="firm">{{ r.ad }}</td><td class="sub">{{ r.tur }}</td><td>{{ r.yetkili or '' }}</td><td style="white-space:nowrap">{{ r.telefon1 or '' }}</td><td>{{ r.eposta or '' }}</td><td>{{ r.sehir or '' }}</td></tr>{% endfor %}</tbody>
+{% else %}
+  <thead><tr><th>Firma</th><th>Kişi</th><th>Telefonlar</th><th>Faks</th><th>E-posta</th></tr></thead>
+  <tbody>{% for r in rows %}<tr><td class="firm">{{ r.firma_adi or '' }}</td><td>{{ r.kisi_adi or '' }}</td><td>{{ [r.telefon1, r.telefon2, r.telefon3]|select|join(' · ') }}</td><td class="sub">{{ [r.fax1, r.fax2]|select|join(' · ') }}</td><td>{{ r.eposta or '' }}</td></tr>{% endfor %}</tbody>
+{% endif %}
+</table>
+</div>
+{% endblock %}

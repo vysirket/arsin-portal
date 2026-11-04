@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Firmayı düzenle' if f.id else 'Yeni firma' }}{% endblock %}
+{% macro inp(ad, etiket, cls='') %}<label class="f {{ cls }}">{{ etiket }}<input type="text" name="{{ ad }}" value="{{ f[ad] if f[ad] is not none else '' }}"></label>{% endmacro %}
+{% macro num(ad, etiket) %}<label class="f">{{ etiket }}<input type="number" min="0" name="{{ ad }}" value="{{ f[ad] if f[ad] is not none else '' }}"></label>{% endmacro %}
+{% macro txt(ad, etiket, cls='w3') %}<label class="f {{ cls }}">{{ etiket }}<textarea name="{{ ad }}">{{ f[ad] or '' }}</textarea></label>{% endmacro %}
+{% block icerik %}
+<div class="head">
+  <div><div class="small"><a href="{{ '/firmalar/%s'|format(f.id) if f.id else '/firmalar' }}">← Geri</a></div>
+  <h1 style="margin-top:6px">{{ f.unvan if f.id else 'Yeni firma' }}</h1></div>
+</div>
+<form method="post" action="/firmalar/kaydet" class="stack">
+  <input type="hidden" name="id" value="{{ f.id or '' }}">
+  <div class="card">
+    <h2>Genel</h2>
+    <div class="form-grid">
+      <label class="f w2">Unvan *<input type="text" name="unvan" value="{{ f.unvan or '' }}" required></label>
+      {{ inp('kisa_ad', 'Kısa ad') }}
+      <label class="f">Durum<select name="durum">{% for k, v in DURUMLAR.items() %}<option value="{{ k }}" {{ 'selected' if f.durum==k }}>{{ v }}</option>{% endfor %}</select></label>
+      <label class="f w2">Sektör<select name="sektor_id"><option value="">—</option>{% for s in sektorler %}<option value="{{ s.id }}" {{ 'selected' if f.sektor_id==s.id }}>{{ s.ad }}</option>{% endfor %}</select></label>
+      {{ txt('uretim_konusu', 'Üretim konusu') }}
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Yetkililer</h2>
+    {% set liste = yetkililer + [{}, {}] %}
+    <div class="yrow small"><span>Ad soyad</span><span>Görev</span><span>Telefon</span><span>E-posta</span></div>
+    {% for y in liste %}
+    <div class="yrow">
+      <input type="text" name="yetkili_ad" value="{{ y.ad_soyad or '' }}" placeholder="Ad soyad">
+      <input type="text" name="yetkili_gorev" value="{{ y.gorev or '' }}" placeholder="Görev">
+      <input type="text" name="yetkili_tel" value="{{ y.telefon or '' }}" placeholder="Telefon">
+      <input type="text" name="yetkili_eposta" value="{{ y.eposta or '' }}" placeholder="E-posta">
+    </div>
+    {% endfor %}
+    <p class="small">Satırı silmek için adı boşaltın.</p>
+  </div>
+
+  <div class="card">
+    <h2>İletişim ve vergi</h2>
+    <div class="form-grid">
+      {{ inp('adres1', 'Adres', 'w2') }}{{ inp('adres2', 'Adres 2') }}
+      {{ inp('sehir', 'Şehir') }}{{ inp('posta_kodu', 'Posta kodu') }}{{ inp('ulke', 'Ülke') }}
+      {{ inp('telefon1', 'Telefon 1') }}{{ inp('telefon2', 'Telefon 2') }}{{ inp('fax', 'Faks') }}
+      {{ inp('eposta', 'E-posta') }}{{ inp('web', 'Web') }}{{ inp('kurulus', 'Kuruluş') }}
+      {{ inp('vergi_dairesi', 'Vergi dairesi') }}{{ inp('vergi_no', 'Vergi no') }}{{ inp('ticaret_sicil_no', 'Ticaret sicil no') }}
+      {{ inp('nace_kodu', 'NACE kodu (ör. 10.39.01)') }}
+    </div>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h2>Ruhsat ve izinler</h2>
+      {% for k, v in IZINLER %}<label class="cb"><input type="checkbox" name="{{ k }}" {{ 'checked' if f[k] }}> {{ v }}</label>{% endfor %}
+      <h3 style="margin-top:14px">Denetim notları</h3>
+      {% for k, v in UYARILAR %}<label class="cb"><input type="checkbox" name="{{ k }}" {{ 'checked' if f[k] }}> {{ v }}</label>{% endfor %}
+      <h3 style="margin-top:14px">Çevre</h3>
+      <label class="cb"><input type="checkbox" name="cevre_danismani_var" {{ 'checked' if f.cevre_danismani_var }}> Çevre danışmanı var</label>
+      <label class="cb"><input type="checkbox" name="geri_donusum_var" {{ 'checked' if f.geri_donusum_var }}> Geri dönüşüm firması var</label>
+      <div class="form-grid" style="grid-template-columns:1fr 1fr;margin-top:10px">{{ inp('cevre_danismani', 'Çevre danışmanı firma adı') }}{{ inp('geri_donusum_firmasi', 'Geri dönüşüm firması adı') }}</div>
+    </div>
+    <div class="card">
+      <h2>İstihdam ve abonelikler</h2>
+      <div class="form-grid" style="grid-template-columns:1fr 1fr">
+        {{ num('calisan_sayisi', 'Çalışan sayısı') }}{{ num('kadin_calisan', 'Kadın çalışan') }}
+        {{ num('universite_mezunu', 'Üniversite mezunu') }}{{ num('engelli_calisan', 'Engelli çalışan') }}
+        {{ inp('elektrik_abone_no', 'Elektrik abone no') }}{{ inp('su_abone_no', 'Su abone no') }}
+        {{ inp('dogalgaz_abone_no', 'Doğalgaz abone no') }}
+        <label class="f">Güncel borç (TL)<input type="text" name="guncel_borc" value="{{ f.guncel_borc|sayi(2) if f.guncel_borc }}"></label>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Kapasite ve dış ticaret</h2>
+    <div class="form-grid">
+      <label class="cb"><input type="checkbox" name="kalite_belgesi_var" {{ 'checked' if f.kalite_belgesi_var }}> Kalite güvence belgesi var</label>
+      {{ inp('kalite_belgeleri', 'Kalite belgeleri', 'w2') }}
+      {{ inp('uretim_kapasitesi', 'Üretim kapasitesi', 'w2') }}{{ inp('kapasite_kullanim', 'Kapasite kullanım oranı') }}
+      <label class="f">İhracat tutarı ($)<input type="text" name="ihracat_tutari_usd" value="{{ f.ihracat_tutari_usd|sayi(2) if f.ihracat_tutari_usd }}"></label>
+      {{ inp('ihracat_ulkeler', 'İhracat ülkeleri', 'w2') }}
+      <label class="f">İthalat tutarı ($)<input type="text" name="ithalat_tutari_usd" value="{{ f.ithalat_tutari_usd|sayi(2) if f.ithalat_tutari_usd }}"></label>{{ inp('ithalat_ulkeler', 'İthalat ülkeleri', 'w2') }}
+      {{ txt('ihrac_mallar', 'İhraç edilen mallar', '') }}{{ txt('ithal_mallar', 'İthal edilen mallar', '') }}{{ txt('makine_ithalat_ulkeler', 'Makine ithalatı yapılan ülkeler', '') }}
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Görüşme ve notlar</h2>
+    <div class="form-grid">
+      <label class="f">Son görüşme<input type="date" name="son_gorusme" value="{{ f.son_gorusme or '' }}"></label>
+      {{ txt('talep_gorusme_notu', 'Talep / görüşme notu') }}
+      {{ txt('not_', 'Not') }}
+    </div>
+  </div>
+
+  <div class="savebar">
+    <a class="btn" href="{{ '/firmalar/%s'|format(f.id) if f.id else '/firmalar' }}">Vazgeç</a>
+    <button class="btn pri">Kaydet</button>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ r.baslik }}{% endblock %}
+{% macro hucre(row, k) -%}
+  {%- set v = row[k[0]] -%}
+  {%- if k|length > 3 and k[3] == 'n2' %}{{ v | sayi(2) }}{% elif k|length > 3 and k[3] == 'n' %}{{ v | sayi }}{% else %}{{ v if v is not none else '' }}{% endif -%}
+{%- endmacro %}
+{% block icerik %}
+<div class="head noprint">
+  <div><div class="small"><a href="/raporlar">← Hazır listeler</a></div>
+  <h1 style="margin-top:6px">{{ r.baslik }}</h1><p>{{ r.aciklama }} · {{ rows|length }} kayıt</p></div>
+  <div class="actions">
+    <button class="btn" onclick="window.print()">Yazdır / PDF</button>
+    <a class="btn pri" href="/raporlar/{{ kod }}/excel">Excel'e aktar</a>
+  </div>
+</div>
+
+<div class="print-head">
+  <div><b>Trabzon Arsin Organize Sanayi Bölgesi</b><br>{{ r.baslik }}</div>
+  <div class="small">{{ bugun | tarih }} · {{ rows|length }} kayıt</div>
+</div>
+
+<div class="tw report">
+<table class="t">
+  <thead><tr>{% for k in r.kol %}<th class="{{ 'n' if k|length > 3 }}">{{ k[1] }}</th>{% endfor %}</tr></thead>
+  {% for g in gruplar %}
+  <tbody>
+    {% if g.ad %}<tr class="grp"><td colspan="{{ r.kol|length }}">{{ g.ad }} <span class="small">({{ g.rows|length }})</span></td></tr>{% endif %}
+    {% for row in g.rows %}
+    <tr>
+      {% for k in r.kol %}
+        {% if k[0] == 'unvan' and row.fid is defined and row.fid %}<td><a class="firm" href="/firmalar/{{ row.fid }}">{{ row.unvan }}</a></td>
+        {% elif k[0] == 'unvan' and row.id %}<td><a class="firm" href="/firmalar/{{ row.id }}">{{ row.unvan }}</a></td>
+        {% else %}<td class="{{ 'n' if k|length > 3 }}">{{ hucre(row, k) }}</td>{% endif %}
+      {% endfor %}
+    </tr>
+    {% endfor %}
+    {% if g.ad and r.toplam %}
+    <tr class="sub-total">{% for k in r.kol %}<td class="{{ 'n' if k|length > 3 }}">{% if loop.first %}Ara toplam{% elif k[0] in g.toplam %}{{ g.toplam[k[0]] | sayi(2 if k[3] == 'n2' else 0) }}{% endif %}</td>{% endfor %}</tr>
+    {% endif %}
+  </tbody>
+  {% endfor %}
+  {% if r.toplam %}
+  <tfoot><tr>{% for k in r.kol %}<td class="{{ 'n' if k|length > 3 }}">{% if loop.first %}Genel toplam{% elif k[0] in genel %}{{ genel[k[0]] | sayi(2 if k[3] == 'n2' else 0) }}{% endif %}</td>{% endfor %}</tr></tfoot>
+  {% endif %}
+</table>
+</div>
+{% endblock %}

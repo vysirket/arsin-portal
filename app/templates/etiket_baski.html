@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Etiketler – {{ baslik }}</title>
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 9.5pt/1.25 "Segoe UI", Arial, sans-serif; color: #000; background: #e8ebe7; }
+  .bar { position: sticky; top: 0; background: #1f4e46; color: #fff; padding: 10px 16px; display: flex; gap: 12px; align-items: center; font-size: 13px; z-index: 2; }
+  .bar button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 0; background: #fff; color: #1f4e46; font-weight: 600; cursor: pointer; }
+  .page { width: 210mm; height: 297mm; margin: 12px auto; background: #fff; position: relative; overflow: hidden;
+          padding: {{ ust }}mm {{ yan }}mm; display: grid; grid-template-columns: repeat({{ sut }}, {{ gen }}mm);
+          grid-template-rows: repeat({{ sat }}, {{ yuk }}mm); box-shadow: 0 2px 10px rgba(0,0,0,.15); }
+  .lbl { padding: 4mm 5mm; overflow: hidden; display: flex; flex-direction: column; justify-content: center; outline: 1px dashed #d5dad6; }
+  .lbl .a { font-weight: 700; }
+  .lbl .b { font-weight: 600; }
+  @media print { body { background: #fff; } .bar { display: none; } .page { margin: 0; box-shadow: none; page-break-after: always; } .lbl { outline: none; } }
+</style>
+</head>
+<body>
+<div class="bar"><span><b>{{ baslik }}</b> · {{ adet }} etiket · {{ sayfalar|length }} sayfa · {{ olcu_ad }}</span>
+  <button onclick="window.print()">Yazdır</button><span style="opacity:.8">Yazdırırken ölçek %100, kenar boşluğu “Yok” olmalı.</span></div>
+{% for s in sayfalar %}
+<div class="page">
+  {% for e in s %}
+  <div class="lbl">{% if e %}
+    {% if e.satir1 %}<div class="a">{{ e.satir1 }}</div>{% endif %}
+    {% if e.satir2 %}<div class="{{ 'b' if e.satir1 else 'a' }}">{{ e.satir2 }}</div>{% endif %}
+    {% if e.satir3 %}<div>{{ e.satir3 }}</div>{% endif %}
+    {% if e.satir4 %}<div>{{ e.satir4 }}</div>{% endif %}
+  {% endif %}</div>
+  {% endfor %}
+</div>
+{% endfor %}
+</body>
+</html>

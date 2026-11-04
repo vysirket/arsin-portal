@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Firmalar{% endblock %}
+{% block icerik %}
+<div class="head">
+  <div><h1>Firmalar</h1><p>Filtreleyin, sıralayın, Excel'e aktarın. Access'teki liste raporlarının yerine geçer.</p></div>
+  <div class="actions">
+    <a class="btn" href="{{ excel_url }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Excel'e aktar</a>
+    <a class="btn pri" href="/firmalar/yeni">+ Yeni firma</a>
+  </div>
+</div>
+
+<form class="filters" method="get">
+  <input type="search" name="ara" value="{{ f.ara or '' }}" placeholder="Firma, yetkili, üretim konusu, ada/parsel…">
+  <select name="durum" onchange="this.form.submit()">
+    <option value="">Tüm durumlar</option>
+    {% for k, v in DURUMLAR.items() %}<option value="{{ k }}" {{ 'selected' if f.durum==k }}>{{ v }}</option>{% endfor %}
+  </select>
+  <select name="sektor" onchange="this.form.submit()">
+    <option value="">Tüm sektörler</option>
+    {% for s in sektorler %}<option value="{{ s.id }}" {{ 'selected' if f.sektor==s.id|string }}>{{ s.ad }}</option>{% endfor %}
+  </select>
+  <select name="kullanim" onchange="this.form.submit()">
+    <option value="">Malik + kiracı</option>
+    <option value="malik" {{ 'selected' if f.kullanim=='malik' }}>Mal sahibi</option>
+    <option value="kiraci" {{ 'selected' if f.kullanim=='kiraci' }}>Kiracı</option>
+  </select>
+  <select name="eksik" onchange="this.form.submit()">
+    <option value="">Belge / uyarı filtresi</option>
+    <optgroup label="Belgesi olmayanlar">{% for k, v in IZINLER %}<option value="{{ k }}" {{ 'selected' if f.eksik==k }}>{{ v }} yok</option>{% endfor %}</optgroup>
+    <optgroup label="Uyarılar">{% for k, v in UYARILAR %}<option value="{{ k }}" {{ 'selected' if f.eksik==k }}>{{ v }}</option>{% endfor %}</optgroup>
+    <option value="eski" {{ 'selected' if f.eksik=='eski' }}>2 yıldır güncellenmemiş</option>
+  </select>
+  <select name="sira" onchange="this.form.submit()">
+    <option value="unvan">Sıra: unvan</option>
+    <option value="calisan" {{ 'selected' if f.sira=='calisan' }}>Sıra: çalışan sayısı</option>
+    <option value="alan" {{ 'selected' if f.sira=='alan' }}>Sıra: arsa alanı</option>
+    <option value="guncelleme" {{ 'selected' if f.sira=='guncelleme' }}>Sıra: son güncelleme</option>
+    <option value="sira" {{ 'selected' if f.sira=='sira' }}>Sıra: Access sıra no</option>
+  </select>
+  <button class="btn">Ara</button>
+  {% if f %}<a class="btn" href="/firmalar">Temizle</a>{% endif %}
+</form>
+
+<p class="count">{{ rows|length }} firma</p>
+<div class="tw">
+<table class="t">
+  <thead><tr><th>Firma</th><th>Durum</th><th>Sektör / üretim konusu</th><th>Yetkili</th><th>Telefon</th><th>Ada/Parsel</th><th class="n">Arsa (m²)</th><th class="n">Çalışan</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr>
+    <td><a class="firm" href="/firmalar/{{ r.id }}">{{ r.unvan }}</a>{% if r.kiraci %} <span class="pill kiraci">kiracı</span>{% endif %}</td>
+    <td><span class="pill d-{{ r.durum }}">{{ DURUMLAR[r.durum] }}</span></td>
+    <td class="sub">{{ r.sektor or '' }}{% if r.uretim_konusu %}<br>{{ r.uretim_konusu|truncate(70) }}{% endif %}</td>
+    <td>{{ r.yetkililer or '' }}</td>
+    <td style="white-space:nowrap">{{ r.telefon1 or '' }}</td>
+    <td class="sub">{{ r.parseller or '' }}</td>
+    <td class="n">{{ r.alan|sayi }}</td>
+    <td class="n">{{ r.calisan_sayisi or '' }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="8" class="sub" style="padding:24px;text-align:center">Bu filtreye uyan firma yok.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

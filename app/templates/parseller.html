@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Parseller{% endblock %}
+{% block icerik %}
+<div class="head">
+  <div><h1>Parseller</h1><p>Ada/parsel bazında kullanım, alan ve borç durumu</p></div>
+  <div class="actions"><a class="btn" href="{{ excel_url }}">Excel'e aktar</a></div>
+</div>
+<form class="filters" method="get">
+  <input type="search" name="ara" value="{{ f.ara or '' }}" placeholder="Firma, ada, parsel, pafta, kiralayan…">
+  <select name="kullanim" onchange="this.form.submit()">
+    <option value="">Malik + kiracı</option>
+    <option value="malik" {{ 'selected' if f.kullanim=='malik' }}>Mal sahibi</option>
+    <option value="kiraci" {{ 'selected' if f.kullanim=='kiraci' }}>Kiracı</option>
+  </select>
+  <select name="tapu" onchange="this.form.submit()">
+    <option value="">Tapu: tümü</option>
+    <option value="evet" {{ 'selected' if f.tapu=='evet' }}>Tapu alınmış</option>
+    <option value="hayir" {{ 'selected' if f.tapu=='hayir' }}>Tapu alınmamış</option>
+  </select>
+  <button class="btn">Ara</button>
+  {% if f %}<a class="btn" href="/parseller">Temizle</a>{% endif %}
+</form>
+<p class="count">{{ rows|length }} parsel</p>
+<div class="tw">
+<table class="t">
+  <thead><tr><th>Ada</th><th>Parsel</th><th>Pafta</th><th>Firma</th><th>Kullanım</th><th class="n">Arsa (m²)</th><th class="n">Kapalı (m²)</th><th>Tapu</th><th class="n">m² fiyat</th><th class="n">Yıllık borç</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr>
+    <td><b>{{ r.ada or '' }}</b></td><td><b>{{ r.parsel or '' }}</b></td>
+    <td class="sub">{{ r.pafta or '' }}</td>
+    <td><a class="firm" href="/firmalar/{{ r.fid }}#parseller">{{ r.unvan }}</a></td>
+    <td>{% if r.kullanim=='kiraci' %}<span class="pill kiraci">Kiracı</span>{% if r.kiralayan %}<div class="small">{{ r.kiralayan|truncate(40) }}</div>{% endif %}{% else %}Mal sahibi{% endif %}</td>
+    <td class="n">{{ r.alan_m2|sayi(2) }}</td>
+    <td class="n">{{ r.kapali_alan_m2|sayi(2) }}</td>
+    <td>{{ '✓' if r.tapu_alindi else '' }}</td>
+    <td class="n">{{ r.m2_birim_fiyat|sayi(2) }}</td>
+    <td class="n">{{ r.yillik_borc|sayi }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+  <tfoot><tr><td colspan="5">Toplam</td><td class="n">{{ top.alan|sayi(2) }}</td><td class="n">{{ top.kapali|sayi(2) }}</td><td></td><td></td><td class="n">{{ top.yillik|sayi }}</td></tr></tfoot>
+</table>
+</div>
+{% endblock %}

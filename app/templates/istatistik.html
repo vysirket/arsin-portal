@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_grafik.html" import sutun %}
+{% block title %}İstatistik{% endblock %}
+{% block icerik %}
+<div class="head">
+  <div><h1>Yıllara göre bölge verileri</h1><p>Son 5 yılın istihdam ve ihracat toplamları. Sütunların altında o yılın toplamına katılan firma sayısı yazar; eski yıllarda verisi girilmiş firma azsa toplam da düşük görünür.</p></div>
+</div>
+
+<div class="grid g-ozet">
+  <div class="stack">
+    <div class="card">
+      <h2>Toplam çalışan sayısı</h2>
+      {{ sutun(g.calisan, 'kişi') }}
+    </div>
+    <div class="card">
+      <h2>Kadın çalışan sayısı</h2>
+      {{ sutun(g.kadin, 'kişi') }}
+    </div>
+    <div class="card">
+      <h2>Toplam ihracat ($)</h2>
+      {{ sutun(g.ihracat, '$') }}
+    </div>
+  </div>
+  <div class="stack">
+    <div class="card">
+      <h2>Veri kapsamı</h2>
+      <p class="small" style="margin-top:-4px">Bir firmanın o yıl için verisi yoksa, o yıla kadar bilinen son değeri kullanılır. Yıl sonunda firmaların bilgileri güncellendikçe grafikler kesinleşir.</p>
+      <table class="t">
+        <thead><tr><th>Yıl</th><th class="n">O yıl girilen</th><th class="n">Hesaba katılan firma</th></tr></thead>
+        <tbody>{% for s in seri %}<tr><td>{{ s.yil }}</td><td class="n">{{ s.o_yil_girilen }}</td><td class="n">{{ s.toplam_firma }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h2>Sektörlere göre çalışan ({{ bu_yil }})</h2>
+      <table class="t">
+        <thead><tr><th>Sektör</th><th class="n">Firma</th><th class="n">Çalışan</th></tr></thead>
+        <tbody>{% for s in sektor %}<tr><td>{{ s.ad }}</td><td class="n">{{ s.firma }}</td><td class="n">{{ s.calisan | sayi }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

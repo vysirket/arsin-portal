@@ -1,0 +1,13 @@
+# arsin-portal — Arsin OSB Yatırımcı Portalı (ayrı Docker projesi: /opt/arsin-portal)
+{$ARSIN_DOMAIN} {
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		-Server
+	}
+	reverse_proxy arsin-portal-app:8000
+}
+# /arsin-portal

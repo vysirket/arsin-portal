@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% from "_grafik.html" import sutun %}
+{% block title %}{{ f.kisa_ad or f.unvan }}{% endblock %}
+{% macro kv(etiket, deger) %}{% if deger not in (None, '') %}<dt>{{ etiket }}</dt><dd>{{ deger }}</dd>{% endif %}{% endmacro %}
+{% block icerik %}
+{% if request.query_params.get('kaydedildi') %}<div class="notice">Değişiklikler kaydedildi.</div>{% endif %}
+
+<div class="fhead">
+  <div>
+    <div class="small"><a href="/firmalar">← Firmalar</a></div>
+    <h1 style="margin-top:6px">{{ f.unvan }}</h1>
+    <div class="meta">
+      <span class="pill d-{{ f.durum }}">{{ DURUMLAR[f.durum] }}</span>
+      {% if f.sektor %}<span>{{ f.nace ~ ' – ' if f.nace }}{{ f.sektor }}</span>{% endif %}
+      {% if f.son_guncelleme %}<span>· Son güncelleme {{ f.son_guncelleme|tarih }}</span>{% endif %}
+    </div>
+  </div>
+  <div class="actions">
+    <button class="btn" onclick="window.print()">Yazdır</button>
+    <a class="btn pri" href="/firmalar/{{ f.id }}/duzenle">Düzenle</a>
+  </div>
+</div>
+
+<div class="grid g-main">
+  <div class="stack">
+    <div class="card">
+      <h2>Firma bilgileri</h2>
+      <dl class="kv">
+        {{ kv('Kısa ad', f.kisa_ad) }}
+        {{ kv('Üretim konusu', f.uretim_konusu) }}
+        <dt>Yetkililer</dt><dd>{% for y in yetkililer %}{{ y.ad_soyad }}{% if y.gorev %} <span class="small">({{ y.gorev }})</span>{% endif %}{% if y.telefon %} · {{ y.telefon }}{% endif %}{% if not loop.last %}<br>{% endif %}{% else %}<span class="small">—</span>{% endfor %}</dd>
+        {{ kv('Adres', [f.adres1, f.adres2]|select|join('\n')) }}
+        {{ kv('Şehir', [f.sehir, f.posta_kodu]|select|join(' · ')) }}
+        {{ kv('Telefon', [f.telefon1, f.telefon2]|select|join('  ·  ')) }}
+        {{ kv('Faks', f.fax) }}
+        {% if f.eposta %}<dt>E-posta</dt><dd><a href="mailto:{{ f.eposta }}">{{ f.eposta }}</a></dd>{% endif %}
+        {{ kv('Web', f.web) }}
+        {{ kv('Vergi dairesi / no', [f.vergi_dairesi, f.vergi_no]|select|join(' · ')) }}
+        {{ kv('Kuruluş', f.kurulus) }}
+        {{ kv('NACE kodu', f.nace_kodu) }}
+        {{ kv('Ticaret sicil no', f.ticaret_sicil_no) }}
+      </dl>
+    </div>
+
+    <div class="card" id="parseller">
+      <div style="display:flex;justify-content:space-between;align-items:center"><h2>Parseller ({{ parseller|length }})</h2></div>
+      <div class="tw" style="border:0">
+      <table class="t">
+        <thead><tr><th>Ada / Parsel</th><th>Kullanım</th><th class="n">Arsa m²</th><th class="n">Kapalı m²</th><th class="n">Yıllık borç</th><th></th></tr></thead>
+        <tbody>
+        {% for p in parseller %}
+        <tr>
+          <td><b>{{ p.ada or '?' }} / {{ p.parsel or '?' }}</b>{% if p.pafta %}<div class="small">Pafta {{ p.pafta }}</div>{% endif %}{% if p.adres_kodu %}<div class="small">Adres kodu {{ p.adres_kodu }}</div>{% endif %}</td>
+          <td style="min-width:110px">{% if p.kullanim == 'kiraci' %}<span class="pill kiraci">Kiracı</span>{% if p.kiralayan %}<div class="small" title="{{ p.kiralayan }}">Kiralayan: {{ p.kiralayan|truncate(40) }}</div>{% endif %}{% else %}Mal sahibi{% endif %}{% if p.tapu_alindi %}<div class="small">Tapu alındı</div>{% endif %}</td>
+          <td class="n">{{ p.alan_m2|sayi(2) }}</td>
+          <td class="n">{{ p.kapali_alan_m2|sayi(2) }}</td>
+          <td class="n">{{ p.yillik_borc|sayi }}{% if p.aylik_borc %}<div class="small">aylık {{ p.aylik_borc|sayi }}</div>{% endif %}</td>
+          <td class="nw"><details><summary class="small" style="cursor:pointer;list-style:none" title="Parseli düzenle">✎</summary>
+            <form method="post" action="/firmalar/{{ f.id }}/parsel" class="form-grid" style="margin-top:8px;min-width:420px">
+              <input type="hidden" name="pid" value="{{ p.id }}">
+              {% include "_parsel_form.html" %}
+            </form>
+            <form method="post" action="/firmalar/{{ f.id }}/parsel/{{ p.id }}/sil" onsubmit="return confirm('Bu parsel kaydı silinsin mi?')" style="margin-top:6px"><button class="btn sm danger">Parseli sil</button></form>
+          </details></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="sub">Kayıtlı parsel yok.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      <details class="pform"><summary>+ Parsel ekle</summary>
+        <form method="post" action="/firmalar/{{ f.id }}/parsel" class="form-grid" style="margin-top:10px">
+          {% set p = {} %}{% include "_parsel_form.html" %}
+        </form>
+      </details>
+    </div>
+
+    <div class="card" id="yillik">
+      <h2>Yıllara göre veriler</h2>
+      {% if f.yillik %}
+      {% if f.yillik|length > 1 %}
+      <div class="grid g2" style="margin-bottom:12px">
+        <div><h3>Çalışan sayısı</h3>{{ sutun(f.yillik | map(attribute='yil') | map('string') | list | zip_(f.yillik | map(attribute='calisan_sayisi') | list), 'kişi', yukseklik=170) }}</div>
+        <div><h3>İhracat ($)</h3>{{ sutun(f.yillik | map(attribute='yil') | map('string') | list | zip_(f.yillik | map(attribute='ihracat_tutari_usd') | list), '$', yukseklik=170) }}</div>
+      </div>
+      {% endif %}
+      <div class="tw" style="border:0"><table class="t">
+        <thead><tr><th>Yıl</th><th class="n">Çalışan</th><th class="n">Kadın</th><th class="n">Üniv.</th><th class="n">Engelli</th><th class="n">İhracat ($)</th><th class="n">İthalat ($)</th><th>Kaynak</th><th></th></tr></thead>
+        <tbody>{% for y in f.yillik | reverse %}<tr>
+          <td><b>{{ y.yil }}</b></td><td class="n">{{ y.calisan_sayisi | sayi }}</td><td class="n">{{ y.kadin_calisan | sayi }}</td>
+          <td class="n">{{ y.universite_mezunu | sayi }}</td><td class="n">{{ y.engelli_calisan | sayi }}</td>
+          <td class="n">{{ y.ihracat_tutari_usd | sayi }}</td><td class="n">{{ y.ithalat_tutari_usd | sayi }}</td>
+          <td class="sub">{{ y.kaynak or '' }}</td>
+          <td><form method="post" action="/firmalar/{{ f.id }}/yillik/{{ y.yil }}/sil" onsubmit="return confirm('{{ y.yil }} yılı verisi silinsin mi?')"><button class="btn sm danger" title="Sil">✕</button></form></td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+      {% else %}<p class="empty">Henüz yıllık veri yok.</p>{% endif %}
+      <details class="pform"><summary>+ Yıl ekle / düzelt (geçmiş yıllar dahil)</summary>
+        <form method="post" action="/firmalar/{{ f.id }}/yillik" class="form-grid" style="margin-top:10px">
+          <label class="f">Yıl<input type="number" name="yil" min="1990" max="2100" required></label>
+          <label class="f">Çalışan<input type="number" min="0" name="calisan_sayisi"></label>
+          <label class="f">Kadın çalışan<input type="number" min="0" name="kadin_calisan"></label>
+          <label class="f">Üniversite mezunu<input type="number" min="0" name="universite_mezunu"></label>
+          <label class="f">Engelli çalışan<input type="number" min="0" name="engelli_calisan"></label>
+          <label class="f">Kapasite kullanımı<input type="text" name="kapasite_kullanim"></label>
+          <label class="f">İhracat ($)<input type="text" name="ihracat_tutari_usd"></label>
+          <label class="f">İthalat ($)<input type="text" name="ithalat_tutari_usd"></label>
+          <div style="display:flex;align-items:end;justify-content:flex-end"><button class="btn pri sm">Kaydet</button></div>
+        </form>
+        <p class="small">Aynı yıl için kayıt varsa üzerine yazılır. Firma kartında bilgileri kaydettiğinizde bu yılın satırı otomatik güncellenir.</p>
+      </details>
+    </div>
+
+    {% if f.talep_gorusme_notu or f.not_ %}
+    <div class="card">
+      <h2>Görüşme ve notlar</h2>
+      {% if f.son_gorusme %}<p class="small" style="margin-top:-6px">Son görüşme: {{ f.son_gorusme|tarih }}</p>{% endif %}
+      {% if f.talep_gorusme_notu %}<h3>Talep / görüşme</h3><div class="note">{{ f.talep_gorusme_notu }}</div>{% endif %}
+      {% if f.not_ %}<h3 style="margin-top:12px">Not</h3><div class="note">{{ f.not_ }}</div>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <h2>Ruhsat ve izinler</h2>
+      <div class="checks">
+        {% for k, v in IZINLER %}<div class="check"><span class="ic {{ 'yes' if f[k] else 'no' }}">{{ '✓' if f[k] else '✕' }}</span>{{ v }}</div>{% endfor %}
+      </div>
+      <h3 style="margin-top:16px">Denetim notları</h3>
+      <div class="checks">
+        {% for k, v in UYARILAR %}<div class="check"><span class="ic {{ 'warn' if f[k] else 'off' }}">{{ '!' if f[k] else '–' }}</span><span style="{{ '' if f[k] else 'color:var(--muted)' }}">{{ v }}</span></div>{% endfor %}
+      </div>
+      <h3 style="margin-top:16px">Çevre</h3>
+      <div class="checks">
+        <div class="check"><span class="ic {{ 'yes' if f.cevre_danismani_var else 'off' }}">{{ '✓' if f.cevre_danismani_var else '–' }}</span>Çevre danışmanı {{ 'var' if f.cevre_danismani_var else 'yok' }}{% if f.cevre_danismani %}: <b>{{ f.cevre_danismani }}</b>{% endif %}</div>
+        <div class="check"><span class="ic {{ 'yes' if f.geri_donusum_var else 'off' }}">{{ '✓' if f.geri_donusum_var else '–' }}</span>Geri dönüşüm firması {{ 'var' if f.geri_donusum_var else 'yok' }}{% if f.geri_donusum_firmasi %}: <b>{{ f.geri_donusum_firmasi }}</b>{% endif %}</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>İstihdam</h2>
+      <div class="grid g2" style="gap:10px">
+        <div class="kpi"><div class="l">Çalışan</div><div class="v">{{ f.calisan_sayisi if f.calisan_sayisi is not none else '—' }}</div></div>
+        <div class="kpi"><div class="l">Kadın</div><div class="v">{{ f.kadin_calisan if f.kadin_calisan is not none else '—' }}</div></div>
+        <div class="kpi"><div class="l">Üniversite mezunu</div><div class="v">{{ f.universite_mezunu if f.universite_mezunu is not none else '—' }}</div></div>
+        <div class="kpi"><div class="l">Engelli</div><div class="v">{{ f.engelli_calisan if f.engelli_calisan is not none else '—' }}</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Kapasite ve dış ticaret</h2>
+      <dl class="kv">
+        {{ kv('Kalite belgeleri', f.kalite_belgeleri) }}
+        {{ kv('Üretim kapasitesi', f.uretim_kapasitesi) }}
+        {{ kv('Kapasite kullanımı', f.kapasite_kullanim) }}
+        {% if f.ihracat_tutari_usd %}<dt>İhracat</dt><dd>${{ f.ihracat_tutari_usd|sayi }}</dd>{% endif %}
+        {{ kv('İhracat ülkeleri', f.ihracat_ulkeler) }}
+        {{ kv('İhraç edilen', f.ihrac_mallar) }}
+        {% if f.ithalat_tutari_usd %}<dt>İthalat</dt><dd>${{ f.ithalat_tutari_usd|sayi }}</dd>{% else %}{{ kv('İthalat', f.ithalat_tutari) }}{% endif %}
+        {{ kv('İthalat ülkeleri', f.ithalat_ulkeler) }}
+        {{ kv('İthal edilen', f.ithal_mallar) }}
+        {{ kv('Makine ithalatı', f.makine_ithalat_ulkeler) }}
+      </dl>
+      {% if not (f.kalite_belgeleri or f.uretim_kapasitesi or f.kapasite_kullanim or f.ihracat_tutari_usd or f.ihracat_ulkeler or f.ithalat_ulkeler or f.ithalat_tutari) %}<p class="empty">Bilgi girilmemiş. <a href="/firmalar/{{ f.id }}/duzenle">Ekle</a></p>{% endif %}
+    </div>
+
+    <div class="card">
+      <h2>Abonelikler ve borç</h2>
+      <dl class="kv">
+        <dt>Elektrik abone</dt><dd>{{ f.elektrik_abone_no or '—' }}</dd>
+        <dt>Su abone</dt><dd>{{ f.su_abone_no or '—' }}</dd>
+        <dt>Doğalgaz abone</dt><dd>{{ f.dogalgaz_abone_no or '—' }}</dd>
+        {% if f.guncel_borc %}<dt>Güncel borç</dt><dd>{{ f.guncel_borc|sayi(2) }} TL</dd>{% endif %}
+        <dt>Portal hesabı</dt><dd>{% if f.portal_kullanici %}{{ f.portal_kullanici }} <span class="small">(parola şifreli saklanıyor)</span>{% else %}—{% endif %}</dd>
+      </dl>
+    </div>
+
+    {% if gecmis or f.birlesen_kayitlar %}
+    <div class="card">
+      <h2>Kayıt geçmişi</h2>
+      {% if f.birlesen_kayitlar %}<div class="info" style="margin-bottom:10px">Access'te ayrı satırlar olarak tutulan kayıtlar bu firmada birleştirildi: {{ f.birlesen_kayitlar }}</div>{% endif %}
+      {% for g in gecmis %}<div class="small" style="padding:4px 0;border-bottom:1px solid #eef0ec">{{ g.zaman.strftime('%d.%m.%Y %H:%M') }} · <b>{{ g.kullanici }}</b> · {{ g.alan }}: <s>{{ g.eski or '—' }}</s> → {{ g.yeni or '—' }}</div>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
