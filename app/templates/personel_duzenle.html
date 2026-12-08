@@ -1,5 +1,11 @@
 {% extends "base.html" %}
-{% block title %}{{ p.ad_soyad if p.id else 'Yeni personel' }}{% endblock %}
+{% block title %}{{ p.ad_soyad if p.id else 'Yeni personel' }}<script>
+const sel=document.querySelector('[name=birim_sorumlusu_id]'), amirR=document.querySelector('[name=talep_acan][value=amir]'), uy=document.getElementById('amir-uyari');
+function kontrol(){ const yok=!sel.value; amirR.disabled=yok; if(yok && amirR.checked){ document.querySelector('[name=talep_acan][value=kendisi]').checked=true; }
+  uy.textContent = yok ? '"Birim amiri açar" seçeneği için önce bağlı olduğu birim amirini seçin.' : ''; }
+sel.addEventListener('change',kontrol); kontrol();
+</script>
+{% endblock %}
 {% macro inp(ad, etiket, tip='text', cls='') %}<label class="f {{ cls }}">{{ etiket }}<input type="{{ tip }}" name="{{ ad }}" value="{{ p[ad] if p.get(ad) is not none else '' }}"></label>{% endmacro %}
 {% block icerik %}
 <div class="head"><div><div class="small"><a href="{{ '/personel/%s'|format(p.id) if p.id else '/personel' }}">← Geri</a></div>
@@ -15,6 +21,14 @@
       <label class="f">Kademe<select name="kademe">{% for k, v in KADEME.items() %}<option value="{{ k }}" {{ 'selected' if (p.kademe or 'personel')==k }}>{{ v }}</option>{% endfor %}</select></label>
       <label class="f">Bağlı olduğu birim amiri<select name="birim_sorumlusu_id"><option value="">— Yok (doğrudan asistana gider) —</option>
         {% for s in tumu %}<option value="{{ s.id }}" {{ 'selected' if p.birim_sorumlusu_id==s.id }}>{{ s.ad_soyad }}</option>{% endfor %}</select></label>
+      <div class="f" style="grid-column:span 3">
+        <span>İzin talebini kim açar?</span>
+        <div style="display:flex;gap:22px;flex-wrap:wrap;margin-top:6px">
+          <label class="cb"><input type="radio" name="talep_acan" value="amir" {{ 'checked' if p.talep_acan == 'amir' }}> <b>Birim amiri açar</b> <span class="small">(saha personeli; talebi amiri açar, birim onayı verilmiş sayılır)</span></label>
+          <label class="cb"><input type="radio" name="talep_acan" value="kendisi" {{ 'checked' if (p.talep_acan or 'kendisi') == 'kendisi' }}> <b>Kendisi açar</b> <span class="small">(talep bağlı olduğu birim amirinin onayına gider; amiri yoksa doğrudan asistana)</span></label>
+        </div>
+        <span class="small" id="amir-uyari" style="color:var(--warn)"></span>
+      </div>
       <label class="f">İşe giriş tarihi *<input type="date" name="ise_giris" value="{{ p.ise_giris or '' }}" required></label>
       {{ inp('dogum_tarihi', 'Doğum tarihi', 'date') }}
       <label class="f">İzin devir / düzeltme (gün)<input type="text" name="izin_duzeltme" value="{{ p.izin_duzeltme|gun if p.izin_duzeltme else '' }}" placeholder="0"></label>
@@ -37,4 +51,10 @@
   </div>
   <div class="savebar"><button class="btn pri">Kaydet</button></div>
 </form>
+<script>
+const sel=document.querySelector('[name=birim_sorumlusu_id]'), amirR=document.querySelector('[name=talep_acan][value=amir]'), uy=document.getElementById('amir-uyari');
+function kontrol(){ const yok=!sel.value; amirR.disabled=yok; if(yok && amirR.checked){ document.querySelector('[name=talep_acan][value=kendisi]').checked=true; }
+  uy.textContent = yok ? '"Birim amiri açar" seçeneği için önce bağlı olduğu birim amirini seçin.' : ''; }
+sel.addEventListener('change',kontrol); kontrol();
+</script>
 {% endblock %}

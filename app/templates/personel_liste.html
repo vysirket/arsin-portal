@@ -11,7 +11,7 @@
 </div>
 <div class="card tw"><table class="t">
   <thead><tr><th>Ad Soyad</th><th>Görev</th><th>İşe giriş</th><th class="n">Kıdem</th><th class="n">Hak</th><th class="n">Kullanılan</th>
-    <th class="n">Kalan</th><th>Sonraki hak ediş</th><th>Birim sorumlusu</th><th></th></tr></thead>
+    <th class="n">Kalan</th><th>Sonraki hak ediş</th><th>Bağlı olduğu amir</th><th></th></tr></thead>
   <tbody>{% for r in rows %}<tr>
     <td><a href="/personel/{{ r.id }}"><b>{{ r.ad_soyad }}</b></a>{% if not r.aktif %} <span class="tag">ayrıldı</span>{% endif %}
       {% if r.izinde %} <span class="pill uyari">bugün izinde</span>{% endif %}</td>
@@ -23,7 +23,7 @@
     <td class="n"><b style="color:{{ 'var(--bad)' if r.o.kalan < 0 else ('var(--warn)' if r.o.kalan > 60 else 'inherit') }}">{{ r.o.kalan|gun }}</b>
       {% if r.o.bekleyen %}<div class="small">{{ r.o.bekleyen|gun }} onayda</div>{% endif %}</td>
     <td class="nw small">{{ r.o.sonraki_tarih|tarih }} · +{{ r.o.sonraki_gun }}</td>
-    <td class="small">{{ r.sorumlu_ad or '—' }}</td>
+    <td class="small">{{ r.sorumlu_ad or '—' }}{% if r.sorumlu_ad %}<br><span class="tag">{{ 'amiri açar' if r.talep_acan == 'amir' else 'kendisi açar' }}</span>{% endif %}</td>
     <td><a class="small" href="/personel/{{ r.id }}">Aç</a></td>
   </tr>{% else %}<tr><td colspan="10" class="sub">Personel kaydı yok. Excel'den aktarın ya da yeni personel ekleyin.</td></tr>{% endfor %}</tbody>
 </table></div>

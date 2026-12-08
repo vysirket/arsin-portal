@@ -64,7 +64,7 @@ h1 { overflow-wrap: anywhere; }
 .btn svg { width: 15px; height: 15px; }
 
 .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
-input[type=text], input[type=search], input[type=date], input[type=number], input[type=password], select, textarea {
+input[type=text], input[type=search], input[type=date], input[type=number], input[type=password], input[type=email], input[type=time], select, textarea {
   font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; min-width: 0;
 }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent-2); }

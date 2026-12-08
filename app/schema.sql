@@ -422,3 +422,11 @@ Bölge Müdürümüzün {bugun} tarihi itibarıyla {kalan_once} gün yıllık iz
 
 İlgili yıllık izin talep formu ekte sunulmuştur. Bilgilerinize ve onaylarınıza arz ederim.')
 ON CONFLICT (anahtar) DO NOTHING;
+
+-- ===================== v7: izin talebini kim açar =====================
+-- amir: talebi birim amiri açar (saha personeli) · kendisi: personel kendisi açar, birim amiri onaylar
+ALTER TABLE personel ADD COLUMN IF NOT EXISTS talep_acan text NOT NULL DEFAULT 'kendisi';
+DO $$ BEGIN
+  ALTER TABLE personel DROP CONSTRAINT IF EXISTS personel_talep_acan_check;
+  ALTER TABLE personel ADD CONSTRAINT personel_talep_acan_check CHECK (talep_acan IN ('amir','kendisi'));
+END $$;

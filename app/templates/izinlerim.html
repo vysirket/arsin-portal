@@ -23,7 +23,9 @@
   </div>
   <div class="card">
     <h2>Yeni izin talebi</h2>
-    {% set form_personel = none %}{% include "_izin_talep_form.html" %}
+    {% if p.talep_acan == 'amir' and not yetki.asistan %}
+      <p class="empty">İzin talebiniz birim amiriniz <b>{{ p.sorumlu_ad }}</b> tarafından açılır. İzin isteğinizi kendisine iletin; açılan talebi ve durumunu bu sayfada görebilirsiniz.</p>
+    {% else %}{% set form_personel = none %}{% include "_izin_talep_form.html" %}{% endif %}
   </div>
 </div>
 {% endif %}

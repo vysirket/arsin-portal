@@ -190,6 +190,8 @@ async def izin_talep(request: Request):
     amiri = bool(u["personel_id"]) and p["birim_sorumlusu_id"] == u["personel_id"]   # birim amiri ekibi adına açıyor
     if pid != u["personel_id"] and not amiri:
         yetki(request, "asistan")
+    if pid == u["personel_id"] and p["talep_acan"] == "amir" and not request.state.yetki["asistan"]:
+        return RedirectResponse("/izinlerim?hata=" + quote(f"İzin talebiniz birim amiriniz {p['sorumlu_ad'] or ''} tarafından açılır."), 303)
     geri = "/izinlerim" if pid == u["personel_id"] else ("/ekibim" if amiri and not request.state.yetki["asistan"] else f"/personel/{pid}")
     tur = form.get("tur") if form.get("tur") in IZIN_TURLERI else "yillik"
     bas, bit = tarih_(form.get("baslangic")), tarih_(form.get("bitis"))
@@ -481,6 +483,9 @@ async def personel_birim_excel(request: Request):
             amir = personel.get(anahtar(amir_ad)) if amir_ad else None
             if amir_ad and not amir:
                 bulunamayan.append(f"{amir_ad} (birim amiri olarak)")
+            amir_id = amir["id"] if amir and amir["id"] != p["id"] else None
+            con.execute("""UPDATE personel SET talep_acan=%s WHERE id=%s""",
+                        ("amir" if amir_id and kademe == "personel" else "kendisi", p["id"]))
             con.execute("""UPDATE personel SET gorev=coalesce(%s, gorev), birim=coalesce(%s, birim), eposta=coalesce(%s, eposta),
                            kademe=%s, birim_sorumlusu_id=%s WHERE id=%s""",
                         (deger(r, k_gorev), deger(r, k_birim), deger(r, k_eposta), kademe,
@@ -520,7 +525,8 @@ def personel_detay(request: Request, pid: int):
     yillar = ih.hak_yillari(p["ise_giris"], p["dogum_tarihi"])
     dagilim, _ = ih.yil_dagilimi(p, o["kullanilan"], 0)
     kul = q1("SELECT kullanici_adi FROM kullanici WHERE personel_id=%s", (pid,))
-    return sayfa(request, "personel_detay.html", p=p, o=o, izinler=izinler, yillar=yillar, dagilim=dagilim, hesap=kul,
+    ekip = q("SELECT id, ad_soyad, gorev, talep_acan FROM personel WHERE birim_sorumlusu_id=%s AND aktif ORDER BY ad_soyad", (pid,))
+    return sayfa(request, "personel_detay.html", p=p, o=o, izinler=izinler, yillar=yillar, dagilim=dagilim, hesap=kul, bagli=ekip,
                  bugun=date.today(), aktif="personel", hata=request.query_params.get("hata"), tamam=request.query_params.get("tamam"))
 
 
@@ -542,7 +548,8 @@ async def personel_kaydet(request: Request):
              telefon=(f.get("telefon") or "").strip() or None, eposta=(f.get("eposta") or "").strip() or None,
              adres=(f.get("adres") or "").strip() or None, izin_duzeltme=sayi_(f.get("izin_duzeltme")) or 0,
              aktif=f.get("aktif") == "on", ayrilis_tarihi=tarih_(f.get("ayrilis_tarihi")), notlar=(f.get("notlar") or "").strip() or None,
-             kademe=f.get("kademe") if f.get("kademe") in KADEME else "personel")
+             kademe=f.get("kademe") if f.get("kademe") in KADEME else "personel",
+             talep_acan="amir" if f.get("talep_acan") == "amir" and f.get("birim_sorumlusu_id") else "kendisi")
     if not v["ad_soyad"] or not v["ise_giris"]:
         return RedirectResponse(f"/personel/{pid}/duzenle" if pid else "/personel/yeni", 303)
     if pid and v["birim_sorumlusu_id"] == pid:
@@ -612,18 +619,30 @@ def ascii_ad(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", ".", s).strip(".")
 
 
+PERSONEL_SECIM_SQL = """SELECT p.id, p.ad_soyad, p.eposta, p.gorev, p.birim, p.kademe, p.talep_acan, p.aktif, s.ad_soyad AS amir,
+       (SELECT string_agg(e.ad_soyad, ', ' ORDER BY e.ad_soyad) FROM personel e WHERE e.birim_sorumlusu_id=p.id AND e.aktif) AS ekip,
+       (SELECT k.id FROM kullanici k WHERE k.personel_id=p.id LIMIT 1) AS hesap_id
+FROM personel p LEFT JOIN personel s ON s.id=p.birim_sorumlusu_id ORDER BY p.aktif DESC, p.ad_soyad"""
+
+
 @router.get("/kullanicilar", response_class=HTMLResponse)
 def kullanicilar(request: Request):
     yetki(request, "yonetici")
     rows = q("""SELECT k.*, p.ad_soyad AS personel_ad FROM kullanici k LEFT JOIN personel p ON p.id=k.personel_id ORDER BY k.aktif DESC, k.ad_soyad""")
-    hesapsiz = q("SELECT p.id, p.ad_soyad FROM personel p WHERE p.aktif AND NOT EXISTS (SELECT 1 FROM kullanici k WHERE k.personel_id=p.id) ORDER BY ad_soyad")
+    hesapsiz = [p for p in q(PERSONEL_SECIM_SQL) if p["aktif"] and not p["hesap_id"]]
     return sayfa(request, "kullanicilar.html", rows=rows, hesapsiz=hesapsiz, aktif="kullanicilar")
 
 
 @router.get("/kullanicilar/yeni", response_class=HTMLResponse)
 def kullanici_yeni(request: Request):
     yetki(request, "yonetici")
-    return sayfa(request, "kullanici_duzenle.html", k={"rol": "calisan", "aktif": True}, personeller=q("SELECT id, ad_soyad FROM personel ORDER BY ad_soyad"), aktif="kullanicilar")
+    pid = request.query_params.get("personel")
+    k = {"rol": "calisan", "aktif": True, "personel_id": int(pid) if pid and pid.isdigit() else None}
+    if k["personel_id"]:
+        var = q1("SELECT id FROM kullanici WHERE personel_id=%s", (k["personel_id"],))
+        if var:
+            return RedirectResponse(f"/kullanicilar/{var['id']}", 303)
+    return sayfa(request, "kullanici_duzenle.html", k=k, personeller=q(PERSONEL_SECIM_SQL), aktif="kullanicilar")
 
 
 @router.get("/kullanicilar/{kid}", response_class=HTMLResponse)
@@ -632,7 +651,7 @@ def kullanici_duzenle(request: Request, kid: int):
     k = q1("SELECT * FROM kullanici WHERE id=%s", (kid,))
     if not k:
         raise HTTPException(404)
-    return sayfa(request, "kullanici_duzenle.html", k=k, personeller=q("SELECT id, ad_soyad FROM personel ORDER BY ad_soyad"), aktif="kullanicilar")
+    return sayfa(request, "kullanici_duzenle.html", k=k, personeller=q(PERSONEL_SECIM_SQL), aktif="kullanicilar")
 
 
 @router.post("/kullanicilar/kaydet")
@@ -647,6 +666,15 @@ async def kullanici_kaydet(request: Request):
              sozlesme_yetki=f.get("sozlesme_yetki") == "on", aktif=f.get("aktif") == "on")
     if kid == request.state.u["id"]:
         v.update(rol="yonetici", aktif=True)  # kendi yöneticiliğini kaldıramaz
+    if v["personel_id"]:
+        p = q1("SELECT ad_soyad, eposta FROM personel WHERE id=%s", (v["personel_id"],))
+        baska = q1("SELECT kullanici_adi FROM kullanici WHERE personel_id=%s AND id IS DISTINCT FROM %s", (v["personel_id"], kid))
+        if baska:
+            return HTMLResponse(f"Bu personelin zaten bir hesabı var ({baska['kullanici_adi']}). <a href='javascript:history.back()'>Geri</a>", 400)
+        v["ad_soyad"] = v["ad_soyad"] or p["ad_soyad"]
+        v["eposta"] = v["eposta"] or p["eposta"]
+    elif f.get("personelsiz") != "on":
+        return HTMLResponse("Listeden bir personel seçin ya da 'personel kaydı olmayan hesap' kutusunu işaretleyin. <a href='javascript:history.back()'>Geri</a>", 400)
     parola = f.get("parola") or ""
     if not v["kullanici_adi"] or not v["ad_soyad"] or (not kid and len(parola) < 10) or (parola and len(parola) < 10):
         return HTMLResponse("Kullanıcı adı, ad soyad ve en az 10 karakterlik parola gerekli. <a href='javascript:history.back()'>Geri</a>", 400)

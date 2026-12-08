@@ -3,28 +3,83 @@
 {% block icerik %}
 <div class="head"><div><div class="small"><a href="/kullanicilar">← Kullanıcılar</a></div>
   <h1 style="margin-top:6px">{{ k.ad_soyad if k.id else 'Yeni kullanıcı' }}</h1></div></div>
-<form method="post" action="/kullanicilar/kaydet" class="stack">
+<form method="post" action="/kullanicilar/kaydet" class="stack" id="kform">
   <input type="hidden" name="id" value="{{ k.id or '' }}">
+
+  <div class="card"><h2>Personel</h2>
+    <div class="form-grid">
+      <label class="f w2">Personel *
+        <select name="personel_id" id="personel">
+          <option value="">— Personel seçin —</option>
+          {% for p in personeller %}
+          <option value="{{ p.id }}" {{ 'selected' if k.personel_id == p.id }} {{ 'disabled' if p.hesap_id and p.hesap_id != k.id }}
+            data-ad="{{ p.ad_soyad }}" data-eposta="{{ p.eposta or '' }}" data-gorev="{{ p.gorev or '' }}" data-birim="{{ p.birim or '' }}"
+            data-kademe="{{ KADEME[p.kademe] }}" data-amir="{{ p.amir or '' }}" data-ekip="{{ p.ekip or '' }}"
+            data-acan="{{ 'Birim amiri açar' if p.talep_acan == 'amir' else 'Kendisi açar' }}">{{ p.ad_soyad }}{{ ' — hesabı var' if p.hesap_id and p.hesap_id != k.id }}{{ ' (ayrıldı)' if not p.aktif }}</option>
+          {% endfor %}
+        </select></label>
+      <label class="cb" style="align-self:end"><input type="checkbox" name="personelsiz" id="personelsiz" {{ 'checked' if k.id and not k.personel_id }}> Personel kaydı olmayan hesap <span class="small">(ör. sistem yöneticisi)</span></label>
+    </div>
+    <div id="pbilgi" class="notice" style="display:none;margin:14px 0 0;background:#f3f6f3;color:inherit;font-weight:400">
+      <dl class="kv">
+        <dt>Görev / birim</dt><dd data-alan="gorevbirim"></dd>
+        <dt>Kademe</dt><dd data-alan="kademe"></dd>
+        <dt>Bağlı olduğu amir</dt><dd data-alan="amir"></dd>
+        <dt>İzin talebini</dt><dd data-alan="acan"></dd>
+        <dt>Bağlı personeli</dt><dd data-alan="ekip"></dd>
+      </dl>
+      <p class="small" style="margin:8px 0 0">Bu bilgiler personel kartından gelir; değiştirmek için <a id="plink" href="#">personel kartını düzenleyin</a>.
+        Bağlı personeli olan kişi, hesabıyla girdiğinde "Ekibimin izinleri" sayfasını görür.</p>
+    </div>
+  </div>
+
   <div class="card"><h2>Hesap</h2>
     <div class="form-grid">
-      <label class="f">Kullanıcı adı *<input type="text" name="kullanici_adi" value="{{ k.kullanici_adi or '' }}" required autocomplete="off"></label>
-      <label class="f">Ad Soyad *<input type="text" name="ad_soyad" value="{{ k.ad_soyad or '' }}" required></label>
-      <label class="f">E-posta<input type="email" name="eposta" value="{{ k.eposta or '' }}"></label>
-      <label class="f">{{ 'Yeni parola (değiştirmek için)' if k.id else 'Geçici parola *' }}<input type="text" name="parola" minlength="10" autocomplete="new-password" {{ '' if k.id else 'required' }}></label>
+      <label class="f">Kullanıcı adı *<input type="text" name="kullanici_adi" id="kadi" value="{{ k.kullanici_adi or '' }}" required autocomplete="off"></label>
+      <label class="f">Ad Soyad<input type="text" name="ad_soyad" id="kad" value="{{ k.ad_soyad or '' }}" placeholder="personelden gelir"></label>
+      <label class="f">E-posta<input type="email" name="eposta" id="keposta" value="{{ k.eposta or '' }}"></label>
+      <label class="f">{{ 'Yeni parola (değiştirmek için)' if k.id else 'Geçici parola *' }}
+        <span style="display:flex;gap:6px"><input type="text" name="parola" id="parola" minlength="10" autocomplete="new-password" {{ '' if k.id else 'required' }} style="flex:1;min-width:0">
+        <button type="button" class="btn sm" onclick="parolaUret()">Üret</button></span></label>
       <label class="cb"><input type="checkbox" name="aktif" {{ 'checked' if k.aktif }}> Hesap aktif</label>
     </div>
-    <p class="small">Parola en az 10 karakter. Belirlenen parola geçicidir; kullanıcı ilk girişte kendi parolasını belirler.</p></div>
+    <p class="small">Parola en az 10 karakter ve geçicidir; kullanıcı ilk girişte kendi parolasını belirler. Kaydetmeden önce parolayı not edin.</p></div>
+
   <div class="card"><h2>Yetkiler</h2>
     <div class="form-grid">
       <label class="f">Yatırımcı portalı<select name="rol">{% for r, ad in ROLLER.items() %}<option value="{{ r }}" {{ 'selected' if k.rol==r }}>{{ ad }}</option>{% endfor %}</select></label>
-      <label class="f">İzin akışındaki rolü<select name="izin_rol"><option value="">— (normal personel / birim sorumlusu)</option>
+      <label class="f">İzin akışındaki özel rolü<select name="izin_rol"><option value="">— Yok (personel / birim amiri)</option>
         <option value="asistan" {{ 'selected' if k.izin_rol=='asistan' }}>Yönetici asistanı</option>
-        <option value="mudur" {{ 'selected' if k.izin_rol=='mudur' }}>Müdür (son onay)</option></select></label>
-      <label class="f">Bağlı personel kaydı<select name="personel_id"><option value="">—</option>
-        {% for p in personeller %}<option value="{{ p.id }}" {{ 'selected' if k.personel_id==p.id }}>{{ p.ad_soyad }}</option>{% endfor %}</select></label>
+        <option value="mudur" {{ 'selected' if k.izin_rol=='mudur' }}>Bölge Müdürü (son onay)</option></select></label>
       <label class="cb"><input type="checkbox" name="sozlesme_yetki" {{ 'checked' if k.sozlesme_yetki }}> Sözleşme takibini görebilir ve düzenleyebilir</label>
     </div>
-    <p class="small">Birim sorumlusu ayrıca seçilmez: Personel kartında kime birim sorumlusu olarak atandıysa, o kişinin hesabı onay ekranını görür.</p></div>
+    <p class="small">Birim amirliği burada seçilmez: personel kartında kime "bağlı olduğu amir" olarak seçildiyse, o kişinin hesabı ekibinin izinlerini görür ve onaylar.</p></div>
   <div class="savebar"><button class="btn pri">Kaydet</button></div>
 </form>
+<script>
+const sel=document.getElementById('personel'), yok=document.getElementById('personelsiz'), bilgi=document.getElementById('pbilgi');
+const yeni={{ 'false' if k.id else 'true' }};
+function ascii(s){ return s.toLocaleLowerCase('tr-TR').replace(/ç/g,'c').replace(/ğ/g,'g').replace(/ı/g,'i').replace(/ö/g,'o').replace(/ş/g,'s').replace(/ü/g,'u').replace(/[^a-z0-9]+/g,'.').replace(/^\.|\.$/g,''); }
+function guncelle(doldur){
+  sel.disabled = yok.checked; sel.required = !yok.checked;
+  const o = sel.selectedOptions[0];
+  if(yok.checked || !o || !o.value){ bilgi.style.display='none'; return; }
+  const d=o.dataset; bilgi.style.display='';
+  bilgi.querySelector('[data-alan=gorevbirim]').textContent=[d.gorev,d.birim].filter(Boolean).join(' · ')||'—';
+  bilgi.querySelector('[data-alan=kademe]').textContent=d.kademe;
+  bilgi.querySelector('[data-alan=amir]').textContent=d.amir||'— (talepleri doğrudan yönetici asistanına gider)';
+  bilgi.querySelector('[data-alan=acan]').textContent=d.acan;
+  bilgi.querySelector('[data-alan=ekip]').textContent=d.ekip||'—';
+  document.getElementById('plink').href='/personel/'+o.value+'/duzenle';
+  if(doldur){
+    document.getElementById('kad').value=d.ad;
+    if(d.eposta) document.getElementById('keposta').value=d.eposta;
+    if(yeni) document.getElementById('kadi').value=ascii(d.ad);
+  }
+}
+function parolaUret(){ const h='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let p='';
+  const r=crypto.getRandomValues(new Uint32Array(12)); r.forEach(x=>p+=h[x%h.length]); document.getElementById('parola').value=p; }
+sel.addEventListener('change',()=>guncelle(true)); yok.addEventListener('change',()=>guncelle(false));
+guncelle(yeni && sel.value);
+</script>
 {% endblock %}

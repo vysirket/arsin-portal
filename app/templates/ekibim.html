@@ -6,14 +6,15 @@
 <div class="grid g-main">
   <div class="stack">
     <div class="card tw" style="padding:0"><table class="t">
-      <thead><tr><th>Ad Soyad</th><th>Görev</th><th class="n">Kalan</th><th class="n">Onayda</th><th>Sonraki hak ediş</th></tr></thead>
+      <thead><tr><th>Ad Soyad</th><th>Görev</th><th>Talebi açan</th><th class="n">Kalan</th><th class="n">Onayda</th><th>Sonraki hak ediş</th></tr></thead>
       <tbody>{% for r in ekip %}<tr>
         <td><b>{{ r.ad_soyad }}</b>{% if r.izinde %} <span class="pill uyari">bugün izinde</span>{% endif %}</td>
         <td class="small">{{ r.gorev or '' }}</td>
+        <td class="small">{{ 'Siz' if r.talep_acan == 'amir' else 'Kendisi (onayınıza gelir)' }}</td>
         <td class="n"><b>{{ r.o.kalan|gun }}</b> gün</td>
         <td class="n">{{ r.o.bekleyen|gun if r.o.bekleyen else '' }}</td>
         <td class="small nw">{{ r.o.sonraki_tarih|tarih }} · +{{ r.o.sonraki_gun }}</td>
-      </tr>{% else %}<tr><td colspan="5" class="sub">Size bağlı personel tanımlı değil.</td></tr>{% endfor %}</tbody>
+      </tr>{% else %}<tr><td colspan="6" class="sub">Size bağlı personel tanımlı değil.</td></tr>{% endfor %}</tbody>
     </table></div>
     <div class="card"><h2>Ekibin son ve bekleyen izinleri</h2>
       <div class="tw" style="border:0"><table class="t">

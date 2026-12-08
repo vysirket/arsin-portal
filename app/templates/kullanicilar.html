@@ -15,10 +15,16 @@
   </tr>{% endfor %}</tbody></table></div>
 {% if hesapsiz %}
 <div class="card" style="margin-top:16px"><h2>Hesabı olmayan personel ({{ hesapsiz|length }})</h2>
-  <p class="small">{{ hesapsiz|map(attribute='ad_soyad')|join(', ') }}</p>
-  <form method="post" action="/kullanicilar/personelden" onsubmit="return confirm('{{ hesapsiz|length }} personele geçici parolalı hesap açılsın mı?')">
-    <button class="btn pri">Hepsine hesap aç</button>
-    <span class="small">Rol: yalnız kendi izinleri. İlk girişte parola değiştirmeleri istenir.</span></form>
+  <div class="tw" style="border:0"><table class="t">
+    <thead><tr><th>Ad Soyad</th><th>Görev / birim</th><th>Bağlı olduğu amir</th><th>Bağlı personeli</th><th></th></tr></thead>
+    <tbody>{% for p in hesapsiz %}<tr>
+      <td><b>{{ p.ad_soyad }}</b>{% if p.kademe != 'personel' %} <span class="tag">{{ KADEME[p.kademe] }}</span>{% endif %}</td>
+      <td class="small">{{ p.gorev or '' }}{% if p.birim %}<br>{{ p.birim }}{% endif %}</td>
+      <td class="small">{{ p.amir or '—' }}{% if p.amir %}<br><span class="tag">{{ 'amiri açar' if p.talep_acan == 'amir' else 'kendisi açar' }}</span>{% endif %}</td>
+      <td class="small">{{ p.ekip or '' }}</td>
+      <td class="nw">{% if p.talep_acan == 'amir' and p.kademe == 'personel' %}<span class="small">Hesap gerekmez</span> {% endif %}<a class="btn sm {{ '' if p.talep_acan == 'amir' else 'pri' }}" href="/kullanicilar/yeni?personel={{ p.id }}">Hesap aç</a></td>
+    </tr>{% endfor %}</tbody></table></div>
+  <p class="small">Talebi birim amiri tarafından açılan saha personeline hesap açmak zorunlu değildir; açılırsa kendi bakiyesini görebilir.</p>
 </div>{% endif %}
 <div class="card" style="margin-top:16px"><h2>Roller</h2>
   <dl class="kv">

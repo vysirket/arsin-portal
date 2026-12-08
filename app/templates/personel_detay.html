@@ -4,7 +4,7 @@
 <div class="head">
   <div><div class="small"><a href="/personel">← Personel</a></div>
     <h1 style="margin-top:6px">{{ p.ad_soyad }}{% if not p.aktif %} <span class="tag">ayrıldı</span>{% endif %}</h1>
-    <p>{{ p.gorev or 'Görev belirtilmemiş' }}{% if p.birim %} · {{ p.birim }}{% endif %} · {{ KADEME[p.kademe] }} · Birim amiri: {{ p.sorumlu_ad or '—' }}</p></div>
+    <p>{{ p.gorev or 'Görev belirtilmemiş' }}{% if p.birim %} · {{ p.birim }}{% endif %} · {{ KADEME[p.kademe] }}</p></div>
   <div class="actions"><a class="btn" href="/personel/{{ p.id }}/duzenle">Düzenle</a></div>
 </div>
 {% include "_izin_bakiye.html" %}
@@ -27,6 +27,9 @@
   <div class="stack">
     <div class="card"><h2>Bilgiler</h2>
       <dl class="kv">
+        <dt>Bağlı olduğu amir</dt><dd>{% if p.birim_sorumlusu_id %}<a href="/personel/{{ p.birim_sorumlusu_id }}">{{ p.sorumlu_ad }}</a>{% else %}— (talepleri doğrudan yönetici asistanına gider){% endif %}</dd>
+        <dt>İzin talebini</dt><dd>{{ 'Birim amiri açar' if p.talep_acan == 'amir' else 'Kendisi açar' }}</dd>
+        {% if bagli %}<dt>Bağlı personel ({{ bagli|length }})</dt><dd>{% for b in bagli %}<a href="/personel/{{ b.id }}">{{ b.ad_soyad }}</a>{{ ' (kendisi açar)' if b.talep_acan == 'kendisi' }}{{ ', ' if not loop.last }}{% endfor %}</dd>{% endif %}
         <dt>TC kimlik no</dt><dd>{{ p.tc_no or '—' }}</dd>
         <dt>İşe giriş</dt><dd>{{ p.ise_giris|tarih }} ({{ o.kidem }} yıl)</dd>
         <dt>Doğum tarihi</dt><dd>{{ p.dogum_tarihi|tarih or '—' }}{% if o.yas %} ({{ o.yas }} yaş){% endif %}</dd>
