@@ -8,7 +8,7 @@
   <tbody>{% for k in rows %}<tr style="{{ 'opacity:.5' if not k.aktif }}">
     <td><b>{{ k.kullanici_adi }}</b>{% if not k.aktif %} <span class="tag">pasif</span>{% endif %}{% if k.parola_degistir %} <span class="tag">parola değişecek</span>{% endif %}</td>
     <td>{{ k.ad_soyad }}</td><td class="small">{{ ROLLER[k.rol] }}</td>
-    <td>{{ {'asistan':'Yönetici asistanı','mudur':'Müdür'}.get(k.izin_rol, '—') }}</td>
+    <td>{{ {'asistan':'Sekreterya','mudur':'Bölge Müdürü'}.get(k.izin_rol, '—') }}</td>
     <td>{{ '✓' if k.sozlesme_yetki or k.rol=='yonetici' else '' }}</td>
     <td class="small">{{ k.personel_ad or '—' }}</td><td class="small">{{ k.eposta or '' }}</td>
     <td><a class="small" href="/kullanicilar/{{ k.id }}">Düzenle</a></td>
@@ -29,8 +29,8 @@
 <div class="card" style="margin-top:16px"><h2>Roller</h2>
   <dl class="kv">
     <dt>Personel</dt><dd>Her personel kendi izin bakiyesini görür ve talep oluşturur (personel kaydına bağlı hesap).</dd>
-    <dt>Birim sorumlusu</dt><dd>Personel kartında birim sorumlusu olarak seçilen kişi; ekibinin taleplerini "Uygundur / Uygun değildir" olarak işaretler.</dd>
-    <dt>Yönetici asistanı</dt><dd>Onaylanan talebin formunu ve ön yazısını hazırlar, müdüre sunar, imzalı belgeyi yükler; personel ve tatil listesini yönetir.</dd>
-    <dt>Müdür</dt><dd>Son onayı verir ya da reddeder (sistemden veya ıslak imzalı belgeyle).</dd>
+    <dt>Birim amiri</dt><dd>Personel kartında birim sorumlusu olarak seçilen kişi; ekibinin taleplerini "Uygundur / Uygun değildir" olarak işaretler.</dd>
+    <dt>Sekreterya</dt><dd>Onaylayan değildir. Bölge Müdürünün onayladığı izinlerin dilekçe ve formunu yazdırır, ıslak imzalatır, taranmış evrakı izne yükleyip süreci tamamlar; Bölge Müdürünün izninde Yönetim Kurulu evrakını işler.</dd>
+    <dt>Bölge Müdürü</dt><dd>Birim amirinin uygun gördüğü (ya da doğrudan gelen) talepleri onaylar veya reddeder. Kendi izni Yönetim Kurulu onayına gider.</dd>
   </dl></div>
 {% endblock %}

@@ -8,16 +8,19 @@ from __future__ import annotations
 import html
 import re
 
+SABLON_SURUM = 2          # şablon yapısı değişince artırılır; eski kayıtlı sürümler kullanılmaz
+FORM_ADLARI = {"fr27": "FR.27 Yıllık izin talep formu", "fr28": "FR.28 Mazeret izin formu", "dilekce": "İzin dilekçesi"}
+
 ALANLAR = {
     "tarih": "Talep tarihi", "tc_no": "TC kimlik no", "ad_soyad": "Ad soyad", "gorev": "Görev", "birim": "Birim",
-    "izin_yillari": "İzin yılları", "baslangic": "Başlangıç", "bitis": "Bitiş", "gun": "Gün sayısı", "donus": "İşe dönüş",
-    "izin_adresi": "İzin adresi", "izin_telefonu": "İzin telefonu", "neden": "Mazeret nedeni", "cikis_saati": "Çıkış saati",
-    "donus_saati": "Dönüş saati", "onaylayan_unvan": "Onaylayan unvanı (Birim Sorumlusu / YK Başkanı)",
-    "onaylayan_adi": "Onaylayan adı", "onay_kutulari": "☐ Uygundur ☐ Uygun Değildir (birim / YK)",
-    "mudur_unvan": "Müdür unvanı", "mudur_adi": "Müdür adı", "mudur_kutulari": "☐ Uygundur ☐ Uygun Değildir (müdür)",
-    "yil_tablosu": "Yıl / izin süresi / kullanılacak / kalan tablosu", "hazirlayan": "Formu dolduran", "evrak_sayi": "Evrak sayısı",
+    "izin_turu": "İzin türü", "izin_yillari": "İzin yılları", "baslangic": "Başlangıç", "bitis": "Bitiş", "gun": "Gün sayısı",
+    "donus": "İşe dönüş", "izin_adresi": "İzin adresi", "izin_telefonu": "İzin telefonu", "neden": "Mazeret nedeni",
+    "cikis_saati": "Çıkış saati", "donus_saati": "Dönüş saati", "hitap": "Hitap (BÖLGE MÜDÜRLÜĞÜNE / YK BAŞKANLIĞINA)",
+    "izin_bilgisi": "İzin bilgisi tablosu (hak / kullanılacak / kalan)",
+    "amir_imza": "Birim amiri onay ve imza bloğu", "mudur_imza": "Bölge Müdürü (müdür izninde YK) onay ve imza bloğu",
+    "form_adi": "Ekli form adı", "evrak_sayi": "Evrak sayısı",
 }
-HTML_ALANLAR = {"onay_kutulari", "mudur_kutulari", "yil_tablosu"}
+HTML_ALANLAR = {"izin_bilgisi", "amir_imza", "mudur_imza", "hitap"}
 
 
 def a(alan: str) -> str:
@@ -32,43 +35,49 @@ def _ust(baslik: str, kod: str, rev_tarih: str, rev_no: str) -> str:
 <tr><td>Revizyon No</td><td>{rev_no}</td></tr>
 <tr><td>Sayfa No</td><td>1/1</td></tr></tbody></table>
 <p class="sag">Tarih: {a('tarih')}</p>
-<p class="orta b" style="margin-top:6mm">TRABZON ARSİN ORGANİZE SANAYİ BÖLGESİ<br>YÖNETİM KURULU BAŞKANLIĞI’NA</p>"""
+<p class="orta b" style="margin-top:6mm">TRABZON ARSİN ORGANİZE SANAYİ BÖLGESİ<br>{a('hitap')}</p>"""
 
+
+_IMZA = f"""<div class="imza"><div></div><div><b>{a('ad_soyad')}</b><br>{a('gorev')}<br>İmza<div class="cizgi"></div></div></div>"""
 
 VARSAYILAN = {
     "fr27": _ust("YILLIK İZİN TALEP FORMU", "FR.27", "", "00") + f"""
-<p style="text-indent:12mm;margin-top:6mm">{a('tc_no')} TC nolu, Trabzon-Arsin Organize Sanayi Bölge Müdürlüğünde çalışan personelinizim.
+<p style="text-indent:12mm;margin-top:6mm">{a('tc_no')} TC nolu, Trabzon-Arsin Organize Sanayi Bölge Müdürlüğünde {a('gorev')} olarak çalışan personelinizim.
 {a('izin_yillari')} yılına/yıllarına ait yıllık ücretli iznimi {a('baslangic')} ve {a('bitis')} tarihleri arasında, {a('gun')} gün olarak kullanmak istiyorum.</p>
 <p style="text-indent:12mm">Gereğinin yapılmasını arz ederim.</p>
-<div class="imza"><div></div><div><b>{a('ad_soyad')}</b><br>Adı Soyadı / İmza<div class="cizgi"></div></div></div>
+{_IMZA}
 <p><b>İzin Kullanacağım Adres:</b> {a('izin_adresi')}</p>
-<p><b>Telefon:</b> {a('izin_telefonu')}</p>
+<p><b>İrtibat Telefonu:</b> {a('izin_telefonu')}</p>
 <div class="bolum">
-<p><b>{a('onaylayan_unvan')}</b> {a('onay_kutulari')}</p>
-<div class="imza"><div></div><div><b>{a('onaylayan_adi')}</b><br>Adı-Soyadı / İmza<div class="cizgi"></div></div></div>
+<p><b>İzin Bilgisi</b> (işe dönüş: {a('donus')})</p>
+<div>{a('izin_bilgisi')}</div>
 </div>
-<div class="bolum">
-<p><b>Sekreterlik Tarafından Doldurulacaktır.</b></p>
-<p>Personelin aşağıda tanımlanan sürelerde yıllık izin hakkı bulunmaktadır. Bilgi edinmenizi rica ederim.</p>
-<div>{a('yil_tablosu')}</div>
-<div class="imza"><div></div><div><b>{a('hazirlayan')}</b><br>Formu Dolduran<br>Adı – Soyadı / İmza<div class="cizgi"></div></div></div>
-</div>""",
+<div class="onaylar">{a('amir_imza')}{a('mudur_imza')}</div>""",
     "fr28": _ust("MAZERET İZİN FORMU", "FR.28", "21.01.2016", "01") + f"""
 <p style="text-indent:12mm;margin-top:6mm">{a('baslangic')} ve {a('bitis')} tarihleri arasında ({a('gun')} gün) mazeret izni kullanmak istiyorum.</p>
 <p style="text-indent:12mm">Gereğinin yapılmasını arz ederim.</p>
-<div class="imza"><div></div><div><b>{a('ad_soyad')}</b><br>Adı Soyadı / İmza<div class="cizgi"></div></div></div>
+{_IMZA}
 <p><b>Mazeret Nedeni:</b> {a('neden')}</p>
-<p><b>Çıkış Saati:</b> {a('cikis_saati')}</p>
-<p><b>Dönüş Saati:</b> {a('donus_saati')}</p>
-<div class="bolum">
-<p><b>Birim Sorumlusu Onayı</b></p>
-<div class="imza"><div></div><div><b>{a('onaylayan_adi')}</b><br>Adı-Soyadı / İmza<div class="cizgi"></div></div></div>
-</div>
-<div class="bolum">
-<p><b>{a('mudur_unvan')}</b> {a('mudur_kutulari')}</p>
-<div class="imza"><div></div><div><b>{a('mudur_adi')}</b><br>Adı-Soyadı / İmza<div class="cizgi"></div></div></div>
-</div>""",
+<p><b>Çıkış Saati:</b> {a('cikis_saati')} &nbsp;&nbsp; <b>Dönüş Saati:</b> {a('donus_saati')}</p>
+<p><b>İrtibat Telefonu:</b> {a('izin_telefonu')}</p>
+<div class="onaylar">{a('amir_imza')}{a('mudur_imza')}</div>""",
+    "dilekce": f"""<p class="orta b" style="margin-top:10mm">TRABZON ARSİN ORGANİZE SANAYİ BÖLGESİ<br>{a('hitap')}</p>
+<p class="sag" style="margin-top:8mm">{a('tarih')}</p>
+<p style="text-indent:12mm;margin-top:8mm">Bölge Müdürlüğünüzde {a('gorev')} olarak görev yapmaktayım. {a('baslangic')} – {a('bitis')} tarihleri arasında {a('gun')} iş günü
+{a('izin_turu')} kullanmak istiyorum. İşe dönüş tarihim {a('donus')} olacaktır.</p>
+<p style="text-indent:12mm">İzinli olduğum süre içinde {a('izin_adresi')} adresinde bulunacağım; irtibat telefonum {a('izin_telefonu')}.</p>
+<p style="text-indent:12mm">Gereğini bilgilerinize arz ederim.</p>
+{_IMZA}
+<p style="margin-top:14mm">Ek: {a('form_adi')}</p>""",
 }
+
+
+def imza_blogu(baslik: str, ad: str, gorev: str, uygun: bool, uygun_degil: bool) -> str:
+    ad_html = f"<b>{html.escape(ad)}</b>" if ad else '<span class="bos">..............................</span>'
+    gorev_html = f"<br>{html.escape(gorev)}" if gorev else ""
+    return (f'<div class="onay"><p class="b">{html.escape(baslik)}</p><p>{kutular(uygun, uygun_degil)}</p>'
+            f'<p class="orta" style="margin-top:4mm">{ad_html}{gorev_html}<br>İmza</p><div class="cizgi"></div></div>')
+
 
 _ALAN_RE = re.compile(r'<span\b[^>]*\bdata-alan="(\w+)"[^>]*>.*?</span>', re.S)
 
@@ -82,7 +91,7 @@ def temizle(h: str) -> str:
     return h.strip()
 
 
-def kutular(uygun: bool, uygun_degil: bool) -> str:
+def kutular(uygun: bool, uygun_degil: bool) -> str:  # noqa: E302
     k = lambda x: f'<span class="kutu{" x" if x else ""}"></span>'  # noqa: E731
     return f"{k(uygun)} Uygundur {k(uygun_degil)} Uygun Değildir"
 

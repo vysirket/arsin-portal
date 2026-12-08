@@ -5,6 +5,7 @@ import io
 import os
 import time
 from datetime import date, datetime
+from zoneinfo import ZoneInfo
 from decimal import Decimal
 from urllib.parse import urlencode
 
@@ -81,7 +82,17 @@ def tr_kisa(v):
 
 
 tpl.env.filters["kisa"] = tr_kisa
-tpl.env.filters["zaman"] = lambda v: v.strftime("%d.%m.%Y %H:%M") if isinstance(v, datetime) else tr_tarih(v)
+TR_SAAT = ZoneInfo("Europe/Istanbul")
+
+
+def tr_zaman(v):
+    """Veritabanındaki UTC zamanı Türkiye saatiyle gösterir."""
+    if isinstance(v, datetime):
+        return (v.astimezone(TR_SAAT) if v.tzinfo else v).strftime("%d.%m.%Y %H:%M")
+    return tr_tarih(v)
+
+
+tpl.env.filters["zaman"] = tr_zaman
 tpl.env.filters["zip_"] = lambda a, b: list(zip(a, [float(x) if x is not None else None for x in b]))
 tpl.env.globals["guzel_adim"] = guzel_adim
 tpl.env.filters["sayi"] = tr_sayi
@@ -114,6 +125,7 @@ def yetkiler(u: dict | None) -> dict:
         "birim_onay": sorumlu,
         "asistan": asistan,
         "mudur": adm or u.get("izin_rol") == "mudur",
+        "sekreterya": adm or u.get("izin_rol") == "asistan",
         "izin_onay": sorumlu or asistan,
         "personel": asistan,
         "sozlesme": adm or bool(u.get("sozlesme_yetki")),
@@ -122,8 +134,13 @@ def yetkiler(u: dict | None) -> dict:
 
 def sayfa(request: Request, ad: str, **ctx):
     ctx.setdefault("aktif", ad.split("/")[0].replace(".html", ""))
-    return tpl.TemplateResponse(request, ad, {"kullanici": kullanici(request), "yetki": getattr(request.state, "yetki", {}),
-                                              "u": getattr(request.state, "u", None), **ctx})
+    u, y = getattr(request.state, "u", None), getattr(request.state, "yetki", {})
+    try:
+        ctx.setdefault("onay_sayi", idari.onay_sayilari(u, y))
+        ctx.setdefault("bildirimler", idari.bildirimlerim(u))
+    except Exception:  # menü rozetleri hiçbir sayfayı bozmasın
+        ctx.setdefault("onay_sayi", {}); ctx.setdefault("bildirimler", [])
+    return tpl.TemplateResponse(request, ad, {"kullanici": kullanici(request), "yetki": y, "u": u, **ctx})
 
 
 PORTAL_YOLLARI = ("/firmalar", "/parseller", "/rehber", "/raporlar", "/etiketler", "/istatistik", "/egitimler", "/veri-kontrol")

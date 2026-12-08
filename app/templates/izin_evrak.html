@@ -27,7 +27,7 @@
     <td><form method="post" action="/izin/{{ i.id }}/belge" enctype="multipart/form-data" class="evrak-form">
       <input type="hidden" name="geri" value="evrak">
       <input type="file" name="dosya" multiple accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff" required>
-      {% if i.durum in ['asistan','mudur','yk'] %}<label class="cb small"><input type="checkbox" name="onayla"> İmzalı onaylı evrak, izni onayla</label>{% endif %}
+      {% if i.durum in ['evrak','yk'] %}<label class="cb small"><input type="checkbox" name="onayla" checked> Yükleyince onayı tamamla</label>{% endif %}
       <button class="btn sm pri">Yükle</button></form></td>
   </tr>{% else %}<tr><td colspan="6" class="sub">İzin kaydı yok.</td></tr>{% endfor %}</tbody></table></div>
 

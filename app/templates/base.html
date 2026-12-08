@@ -33,8 +33,8 @@
   'kullanicilar': '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
   'ayarlar': '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'
 } %}
-{% macro link(href, key, ad) -%}
-<a href="{{ href }}" class="{{ 'on' if aktif==key }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">{{ ICON[key] | safe }}</svg><span>{{ ad }}</span></a>
+{% macro link(href, key, ad, sayi=0) -%}
+<a href="{{ href }}" class="{{ 'on' if aktif==key }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">{{ ICON[key] | safe }}</svg><span>{{ ad }}</span>{% if sayi %}<b class="rozet" title="İşlem bekleyen">{{ sayi }}</b>{% endif %}</a>
 {%- endmacro %}
 {% set PORTAL_SAYFALARI = ['ozet','firmalar','parseller','rehber','raporlar','etiketler','istatistik','egitimler','veri_kontrol'] %}
 {% set IZIN_SAYFALARI = ['izinlerim','izin_onay','izin_evrak','izin_formlari','personel','birimler','tatiller'] %}
@@ -62,7 +62,7 @@
       <details class="nav-grup" {{ 'open' if aktif in IZIN_SAYFALARI or (not yetki.portal and aktif not in SOZLESME_SAYFALARI) }}>
         <summary>Personel İzinleri</summary>
         {% if yetki.izinlerim or yetki.birim_onay or yetki.asistan %}{{ link('/izinlerim', 'izinlerim', 'İzinler' if (yetki.birim_onay or yetki.asistan or yetki.mudur) else 'İzinlerim') }}{% endif %}
-        {% if yetki.izin_onay or yetki.mudur %}{{ link('/izin/onay', 'izin_onay', 'İzin onayları') }}{% endif %}
+        {% if yetki.izin_onay or yetki.mudur or yetki.sekreterya %}{{ link('/izin/onay', 'izin_onay', 'İzin onayları', onay_sayi.toplam if onay_sayi is defined else 0) }}{% endif %}
         {% if yetki.asistan %}{{ link('/izin-evrak', 'izin_evrak', 'İmzalı evrak yükle') }}{{ link('/izin-formlari', 'izin_formlari', 'İzin formları') }}{% endif %}
         {% if yetki.personel %}{{ link('/personel', 'personel', 'Personel ve bakiyeler') }}{{ link('/birimler', 'birimler', 'Birimler') }}{{ link('/tatiller', 'tatiller', 'Resmi tatiller') }}{% endif %}
       </details>
@@ -88,6 +88,17 @@
     {% if kullanici %}<div class="user">{{ kullanici.ad }}<br><a href="/parola">Parola</a> · <a href="/cikis">Çıkış</a></div>{% endif %}
   </aside>
   <main>
+    {% if bildirimler %}
+    <div class="bildirimler">
+      <div class="bildirim-ust"><b>🔔 {{ bildirimler|length }} yeni bildirim</b>
+        <form method="post" action="/bildirim/okundu"><button class="btn sm">Tümünü okundu say</button></form></div>
+      {% for b in bildirimler %}<div class="bildirim {{ b.tur }}">
+        <span>{{ '✅' if b.tur == 'onay' else ('⛔' if b.tur == 'red' else 'ℹ️') }}</span>
+        <a href="{{ b.link or '#' }}">{{ b.metin }}</a><span class="small">{{ b.olusturma|zaman }}</span>
+        <form method="post" action="/bildirim/okundu"><input type="hidden" name="id" value="{{ b.id }}"><button class="x" title="Okundu">✕</button></form>
+      </div>{% endfor %}
+    </div>
+    {% endif %}
     {% if tamam %}<div class="notice">{{ tamam }}</div>{% endif %}
     {% if hata %}<div class="err">{{ hata }}</div>{% endif %}
     {% block icerik %}{% endblock %}

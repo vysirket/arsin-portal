@@ -6,8 +6,7 @@
   <p>Formu aşağıda doğrudan düzenleyin ve kaydedin; bundan sonra oluşturulan tüm formlar bu düzenle çıkar. Sarı kutucuklar sistemin dolduracağı alanlardır.</p></div>
   <div class="actions"><a class="btn" href="/izin-formlari/onizleme?kod={{ kod }}" target="_blank">Örnek kayıtla önizle</a></div></div>
 <div class="segment" style="margin-bottom:14px">
-  <a href="/izin-formlari?kod=fr27" class="{{ 'on' if kod=='fr27' }}">FR.27 Yıllık izin talep formu</a>
-  <a href="/izin-formlari?kod=fr28" class="{{ 'on' if kod=='fr28' }}">FR.28 Mazeret izin formu</a>
+  {% for k, ad in form_adlari.items() %}<a href="/izin-formlari?kod={{ k }}" class="{{ 'on' if kod==k }}">{{ ad }}</a>{% endfor %}
 </div>
 <div class="grid" style="grid-template-columns:minmax(0,1fr) 280px;gap:16px;align-items:start">
   <div class="card" style="padding:0;overflow:hidden">
@@ -52,7 +51,9 @@
       {% for v in surumler %}<form method="post" action="/izin-formlari/kaydet" style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--line)">
         <input type="hidden" name="kod" value="{{ kod }}"><input type="hidden" name="surum" value="{{ v.id }}">
         <span class="small">{{ v.zaman|zaman }}<br>{{ v.kaydeden }}</span>
-        {% if not loop.first %}<button class="btn sm" onclick="return confirm('Bu sürüm geri yüklensin mi?')">Geri yükle</button>{% else %}<span class="tag">kullanılan</span>{% endif %}
+        {% if v.surum < guncel_surum %}<span class="tag" title="Form yapısı değiştiği için kullanılmıyor">eski yapı</span>
+        {% elif sablon.id == v.id %}<span class="tag">kullanılan</span>
+        {% else %}<button class="btn sm" onclick="return confirm('Bu sürüm geri yüklensin mi?')">Geri yükle</button>{% endif %}
       </form>{% endfor %}</div>{% endif %}
   </div>
 </div>

@@ -453,3 +453,34 @@ CREATE TABLE IF NOT EXISTS form_sablon (
     zaman     timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS form_sablon_kod_idx ON form_sablon (kod, zaman DESC);
+
+-- ===================== v9: sekreterya evrak aşaması, uygulama içi bildirimler, dilekçe =====================
+-- Akış: birim (birim amiri) → mudur (Bölge Müdürü) | yk (müdürün kendi izni) → evrak (sekreterya imzalı evrakı yükler) → onaylandi
+DO $$ BEGIN
+  ALTER TABLE izin DROP CONSTRAINT IF EXISTS izin_durum_check;
+  ALTER TABLE izin ADD CONSTRAINT izin_durum_check CHECK (durum IN ('birim','asistan','mudur','yk','evrak','onaylandi','reddedildi','iptal'));
+END $$;
+-- eski "yönetici asistanında" bekleyenler müdür (ya da YK) onayına alınır
+UPDATE izin i SET durum = CASE WHEN p.kademe = 'mudur' THEN 'yk' ELSE 'mudur' END
+FROM personel p WHERE p.id = i.personel_id AND i.durum = 'asistan';
+ALTER TABLE izin ADD COLUMN IF NOT EXISTS talep_eden_id integer REFERENCES kullanici(id) ON DELETE SET NULL;
+ALTER TABLE izin ADD COLUMN IF NOT EXISTS evrak_tamamlayan text;
+ALTER TABLE izin ADD COLUMN IF NOT EXISTS evrak_zamani timestamptz;
+
+CREATE TABLE IF NOT EXISTS bildirim (
+    id           serial PRIMARY KEY,
+    kullanici_id integer NOT NULL REFERENCES kullanici(id) ON DELETE CASCADE,
+    metin        text NOT NULL,
+    link         text,
+    tur          text NOT NULL DEFAULT 'bilgi',     -- onay / red / bilgi
+    olusturma    timestamptz NOT NULL DEFAULT now(),
+    okundu       boolean NOT NULL DEFAULT false
+);
+CREATE INDEX IF NOT EXISTS bildirim_okunmamis_idx ON bildirim (kullanici_id) WHERE NOT okundu;
+
+DO $$ BEGIN
+  ALTER TABLE form_sablon DROP CONSTRAINT IF EXISTS form_sablon_kod_check;
+  ALTER TABLE form_sablon ADD CONSTRAINT form_sablon_kod_check CHECK (kod IN ('fr27','fr28','dilekce'));
+END $$;
+-- şablon yapısı değiştiğinde eski kayıtlar kullanılmaz (geçmişte kalır)
+ALTER TABLE form_sablon ADD COLUMN IF NOT EXISTS surum integer NOT NULL DEFAULT 1;

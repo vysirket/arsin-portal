@@ -49,7 +49,7 @@
     <div class="form-grid">
       <label class="f">Yatırımcı portalı<select name="rol">{% for r, ad in ROLLER.items() %}<option value="{{ r }}" {{ 'selected' if k.rol==r }}>{{ ad }}</option>{% endfor %}</select></label>
       <label class="f">İzin akışındaki özel rolü<select name="izin_rol"><option value="">— Yok (personel / birim amiri)</option>
-        <option value="asistan" {{ 'selected' if k.izin_rol=='asistan' }}>Yönetici asistanı</option>
+        <option value="asistan" {{ 'selected' if k.izin_rol=='asistan' }}>Sekreterya / evrak kayıt</option>
         <option value="mudur" {{ 'selected' if k.izin_rol=='mudur' }}>Bölge Müdürü (son onay)</option></select></label>
       <label class="cb"><input type="checkbox" name="sozlesme_yetki" {{ 'checked' if k.sozlesme_yetki }}> Sözleşme takibini görebilir ve düzenleyebilir</label>
     </div>
@@ -67,7 +67,7 @@ function guncelle(doldur){
   const d=o.dataset; bilgi.style.display='';
   bilgi.querySelector('[data-alan=gorevbirim]').textContent=[d.gorev,d.birim].filter(Boolean).join(' · ')||'—';
   bilgi.querySelector('[data-alan=kademe]').textContent=d.kademe;
-  bilgi.querySelector('[data-alan=amir]').textContent=d.amir||'— (talepleri doğrudan yönetici asistanına gider)';
+  bilgi.querySelector('[data-alan=amir]').textContent=d.amir||'— (talepleri doğrudan Bölge Müdürüne gider)';
   bilgi.querySelector('[data-alan=acan]').textContent=d.acan;
   bilgi.querySelector('[data-alan=ekip]').textContent=d.ekip||'—';
   document.getElementById('plink').href='/personel/'+o.value+'/duzenle';

@@ -233,6 +233,16 @@ svg.chart .bar:hover .fill { fill: var(--accent); }
 .tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 4px; background: #eceeea; color: var(--muted); }
 @media (max-width: 800px) { .balance { grid-template-columns: repeat(2, minmax(0,1fr)); } }
 
+/* v9: rozet ve bildirimler */
+.nav a .rozet { margin-left: auto; background: #e8a33d; color: #1d2b25; font-size: 11.5px; font-weight: 700; min-width: 20px; height: 20px;
+  border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; }
+.bildirimler { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--accent-2); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; }
+.bildirim-ust { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.bildirim { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+.bildirim a { flex: 1; color: var(--ink); }
+.bildirim.onay a { color: var(--ok); font-weight: 600; } .bildirim.red a { color: var(--bad); font-weight: 600; }
+.bildirim .x { border: 0; background: transparent; cursor: pointer; color: var(--muted); font-size: 14px; }
+.pill.s-evrak { background: #fdf3d8; color: #8a6400; }
 /* v8: segment seçici */
 .segment { display: inline-flex; background: #e8ece8; border-radius: 10px; padding: 4px; gap: 4px; flex-wrap: wrap; }
 .segment a { padding: 8px 16px; border-radius: 8px; color: var(--ink); text-decoration: none; font-weight: 500; font-size: 14px; }

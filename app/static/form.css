@@ -18,6 +18,11 @@ body > .sayfa { max-width: 178mm; margin: 0 auto; padding: 8mm 0; }
 .form-govde .kutu { display: inline-flex; align-items: center; justify-content: center; width: 12px; height: 12px; border: 1px solid #000; margin: 0 5px 0 14px; vertical-align: -1px; font-size: 10pt; line-height: 1; }
 .form-govde .kutu.x::after { content: "X"; font-weight: bold; }
 .form-govde .bolum { border-top: 1px solid #000; margin-top: 7mm; padding-top: 4mm; }
+.form-govde .onaylar { display: flex; gap: 10mm; margin-top: 7mm; border-top: 1px solid #000; padding-top: 4mm; }
+.form-govde .onaylar .onay { flex: 1; }
+.form-govde .onaylar .onay p { text-align: left; margin: 0 0 2mm; }
+.form-govde .onaylar .onay p.orta { text-align: center; }
+.form-govde .onaylar .cizgi { height: 12mm; }
 /* düzenleyicide alanlar */
 .form-govde .alan { background: #fff2b3; border: 1px dashed #c9a400; border-radius: 3px; padding: 0 4px; font-family: system-ui, sans-serif;
   font-size: 9.5pt; color: #6b5300; white-space: nowrap; cursor: default; user-select: all; }

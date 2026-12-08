@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Ayarlar{% endblock %}
 {% block icerik %}
-<div class="head"><div><h1>Ayarlar</h1><p>Form, ön yazı ve hatırlatma ayarları</p></div></div>
+<div class="head"><div><h1>Ayarlar</h1><p>Kurum ve hatırlatma ayarları</p></div></div>
 {% set msg = request.query_params.get('tamam') %}
 {% if msg == '1' %}<div class="notice">Kaydedildi.</div>{% elif msg == 'eposta' %}<div class="notice">Deneme e-postası gönderildi.</div>
 {% elif msg == 'eposta_hata' %}<div class="err">E-posta gönderilemedi. Sunucudaki SMTP ayarlarını ve alıcı adresini kontrol edin.</div>{% endif %}
@@ -12,11 +12,8 @@
       <label class="f">Müdür unvanı<input type="text" name="mudur_unvan" value="{{ a.mudur_unvan or '' }}"></label>
       <label class="f">Müdür adı soyadı (formlarda)<input type="text" name="mudur_adi" value="{{ a.mudur_adi or '' }}"></label>
     </div></div>
-  <div class="card"><h2>İzin ön yazısı şablonu</h2>
-    <p class="small" style="margin-top:-6px">Kullanılabilecek alanlar: {ad_soyad} {gorev} {tur} {bas} {bit} {gun} {bugun} {kalan_once} {kalan_sonra} {neden} {birim_sorumlusu}</p>
-    <textarea name="on_yazi" style="width:100%;min-height:200px">{{ a.on_yazi or '' }}</textarea>
-    <h3 style="margin-top:16px">Bölge Müdürü izni için (Yönetim Kurulu Başkanlığına)</h3>
-    <textarea name="on_yazi_mudur" style="width:100%;min-height:160px">{{ a.on_yazi_mudur or '' }}</textarea></div>
+  <div class="card"><h2>İzin dilekçesi ve formlar</h2>
+    <p class="small" style="margin:0">Dilekçe, FR.27 ve FR.28 artık <a href="/izin-formlari">Personel İzinleri → İzin formları</a> sayfasında ekranda düzenleniyor.</p></div>
   <div class="card"><h2>Sözleşme hatırlatmaları</h2>
     <label class="f">Günlük hatırlatma e-postası alıcıları (virgülle ayırın)<input type="text" name="hatirlatma_eposta" value="{{ a.hatirlatma_eposta or '' }}"></label>
     <p class="small">E-posta sunucusu: {{ '<b>tanımlı</b>'|safe if smtp else 'tanımlı değil – sunucudaki .env dosyasına SMTP bilgileri girilmeli. Hatırlatmalar yine de portalda görünür.' }}</p></div>

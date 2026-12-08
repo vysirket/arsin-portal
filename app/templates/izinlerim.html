@@ -18,7 +18,7 @@
 {% endif %}
 
 {% if not kisiler %}
-<div class="card"><p class="empty">Hesabınız bir personel kaydına bağlı değil. Yönetici asistanı ya da sistem yöneticisiyle görüşün.</p></div>
+<div class="card"><p class="empty">Hesabınız bir personel kaydına bağlı değil. Sekreterya ya da sistem yöneticisiyle görüşün.</p></div>
 
 {% elif not p %}
 {# ---------- ekip özeti ---------- #}
@@ -63,7 +63,7 @@
   <div class="card">
     <h2>{{ 'Yeni izin talebi' if kendi else p.ad_soyad ~ ' adına izin talebi' }}</h2>
     {% if talep_acabilir %}
-      {% if amiri %}<p class="small" style="margin-top:-6px">Bu talebi siz açtığınız için birim onayınız verilmiş sayılır; talep doğrudan yönetici asistanına gider.</p>{% endif %}
+      {% if amiri %}<p class="small" style="margin-top:-6px">Bu talebi siz açtığınız için birim onayınız verilmiş sayılır; talep doğrudan Bölge Müdürü onayına gider.</p>{% endif %}
       {% set form_personel = p.id %}{% set geri_izinlerim = true %}{% include "_izin_talep_form.html" %}
     {% elif kendi %}
       <p class="empty">İzin talebiniz birim amiriniz <b>{{ p.sorumlu_ad }}</b> tarafından açılır. İzin isteğinizi kendisine iletin; açılan talebi ve durumunu bu sayfada görebilirsiniz.</p>

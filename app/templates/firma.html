@@ -181,7 +181,7 @@
     <div class="card">
       <h2>Kayıt geçmişi</h2>
       {% if f.birlesen_kayitlar %}<div class="info" style="margin-bottom:10px">Access'te ayrı satırlar olarak tutulan kayıtlar bu firmada birleştirildi: {{ f.birlesen_kayitlar }}</div>{% endif %}
-      {% for g in gecmis %}<div class="small" style="padding:4px 0;border-bottom:1px solid #eef0ec">{{ g.zaman.strftime('%d.%m.%Y %H:%M') }} · <b>{{ g.kullanici }}</b> · {{ g.alan }}: <s>{{ g.eski or '—' }}</s> → {{ g.yeni or '—' }}</div>{% endfor %}
+      {% for g in gecmis %}<div class="small" style="padding:4px 0;border-bottom:1px solid #eef0ec">{{ g.zaman|zaman }} · <b>{{ g.kullanici }}</b> · {{ g.alan }}: <s>{{ g.eski or '—' }}</s> → {{ g.yeni or '—' }}</div>{% endfor %}
     </div>
     {% endif %}
   </div>

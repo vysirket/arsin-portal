@@ -22,13 +22,13 @@ sel.addEventListener('change',kontrol); kontrol();
         {% if p.birim and p.birim not in birimler|map(attribute='ad')|list %}<option selected>{{ p.birim }}</option>{% endif %}
       </select><span class="small"><a href="/birimler">Birimleri düzenle</a></span></label>
       <label class="f">Kademe<select name="kademe">{% for k, v in KADEME.items() %}<option value="{{ k }}" {{ 'selected' if (p.kademe or 'personel')==k }}>{{ v }}</option>{% endfor %}</select></label>
-      <label class="f">Bağlı olduğu birim amiri<select name="birim_sorumlusu_id"><option value="">— Yok (doğrudan asistana gider) —</option>
+      <label class="f">Bağlı olduğu birim amiri<select name="birim_sorumlusu_id"><option value="">— Yok (talebi doğrudan Bölge Müdürüne gider) —</option>
         {% for s in tumu %}<option value="{{ s.id }}" {{ 'selected' if p.birim_sorumlusu_id==s.id }}>{{ s.ad_soyad }}</option>{% endfor %}</select></label>
       <div class="f" style="grid-column:span 3">
         <span>İzin talebini kim açar?</span>
         <div style="display:flex;gap:22px;flex-wrap:wrap;margin-top:6px">
           <label class="cb"><input type="radio" name="talep_acan" value="amir" {{ 'checked' if p.talep_acan == 'amir' }}> <b>Birim amiri açar</b> <span class="small">(saha personeli; talebi amiri açar, birim onayı verilmiş sayılır)</span></label>
-          <label class="cb"><input type="radio" name="talep_acan" value="kendisi" {{ 'checked' if (p.talep_acan or 'kendisi') == 'kendisi' }}> <b>Kendisi açar</b> <span class="small">(talep bağlı olduğu birim amirinin onayına gider; amiri yoksa doğrudan asistana)</span></label>
+          <label class="cb"><input type="radio" name="talep_acan" value="kendisi" {{ 'checked' if (p.talep_acan or 'kendisi') == 'kendisi' }}> <b>Kendisi açar</b> <span class="small">(talep bağlı olduğu birim amirinin onayına gider; amiri yoksa doğrudan Bölge Müdürüne)</span></label>
         </div>
         <span class="small" id="amir-uyari" style="color:var(--warn)"></span>
       </div>

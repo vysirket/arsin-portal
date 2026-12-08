@@ -1,46 +1,45 @@
 {% extends "base.html" %}
 {% block title %}İzin onayları{% endblock %}
-{% macro tablo(rows, bos) %}
+{% macro tablo(rows, bos, aksiyon='Aç') %}
 <div class="tw" style="border:0"><table class="t">
-  <thead><tr><th>Personel</th><th>Tür</th><th>Tarih</th><th class="n">Gün</th><th>Talep</th><th></th></tr></thead>
+  <thead><tr><th>Personel</th><th>Tür</th><th>Tarih</th><th class="n">Gün</th><th>Durum</th><th>Talep</th><th></th></tr></thead>
   <tbody>{% for i in rows %}<tr>
     <td><b>{{ i.ad_soyad }}</b>{% if i.gorev %}<div class="small">{{ i.gorev }}</div>{% endif %}</td>
     <td>{{ IZIN_TURLERI[i.tur] }}</td>
     <td class="nw">{{ i.baslangic|tarih }}{% if i.bitis and i.bitis != i.baslangic %} – {{ i.bitis|tarih }}{% endif %}</td>
     <td class="n">{{ i.gun|gun }}</td>
+    <td><span class="pill s-{{ i.durum }}">{{ IZIN_DURUM[i.durum] }}</span></td>
     <td class="small nw">{{ i.talep_zamani|zaman }}</td>
-    <td><a class="btn sm pri" href="/izin/{{ i.id }}">Aç</a></td>
-  </tr>{% else %}<tr><td colspan="6" class="sub">{{ bos }}</td></tr>{% endfor %}</tbody>
+    <td class="nw"><a class="btn sm pri" href="/izin/{{ i.id }}">{{ aksiyon }}</a></td>
+  </tr>{% else %}<tr><td colspan="7" class="sub">{{ bos }}</td></tr>{% endfor %}</tbody>
 </table></div>
 {% endmacro %}
 {% block icerik %}
-<div class="head"><div><h1>İzin onayları</h1><p>Akış: Birim amiri talebi açar (ya da personel açar, birim amiri onaylar) → Yönetici asistanı (form + ön yazı) → Bölge Müdürü. Bölge Müdürünün izni Yönetim Kurulu onayına gider.</p></div></div>
+<div class="head"><div><h1>İzin onayları</h1>
+  <p>Akış: Talep → Birim amiri → Bölge Müdürü → Sekreterya (çıktı, ıslak imza, taranmış evrak) → <b style="color:var(--ok)">Onaylandı</b>.
+     Bölge Müdürünün izni Yönetim Kuruluna gider. Bir talep onay ya da ret verilene kadar burada kalır.</p></div></div>
 <div class="stack">
   {% if yetki.birim_onay %}
-  <div class="card"><h2>Birim sorumlusu onayınızı bekleyenler <span class="pill s-birim">{{ kuyruk.birim|length }}</span></h2>
-    {{ tablo(kuyruk.birim, 'Bekleyen talep yok.') }}</div>
+  <div class="card"><h2>Birim amiri onayınızı bekleyenler <span class="pill s-birim">{{ kuyruk.birim|length }}</span></h2>
+    {{ tablo(kuyruk.birim, 'Onayınızı bekleyen talep yok.', 'İncele / karar ver') }}</div>
   {% endif %}
-  {% if yetki.asistan %}
-  <div class="card"><h2>Form ve ön yazı hazırlanacaklar <span class="pill s-asistan">{{ kuyruk.asistan|length }}</span></h2>
-    <p class="small" style="margin-top:-6px">Birim sorumlusunun onayladığı talepler. Formu yazdırın, ön yazıyı hazırlayın ve müdüre sunun; imzalı belge geldiğinde yükleyin.</p>
-    {{ tablo(kuyruk.asistan, 'Hazırlanacak talep yok.') }}</div>
+  {% if yetki.mudur %}
+  <div class="card"><h2>Bölge Müdürü onayınızı bekleyenler <span class="pill s-mudur">{{ kuyruk.mudur|length }}</span></h2>
+    {{ tablo(kuyruk.mudur, 'Onayınızı bekleyen talep yok.', 'İncele / karar ver') }}</div>
   {% endif %}
-  {% if yetki.mudur or yetki.asistan %}
-  <div class="card"><h2>Müdür onayında <span class="pill s-mudur">{{ kuyruk.mudur|length }}</span></h2>
-    {{ tablo(kuyruk.mudur, 'Müdür onayında bekleyen talep yok.') }}</div>
+  {% if yetki.sekreterya %}
+  <div class="card"><h2>Sekreterya · çıktı alınıp imzalatılacaklar <span class="pill s-evrak">{{ kuyruk.evrak|length }}</span></h2>
+    <p class="small" style="margin-top:-6px">Bölge Müdürünün onayladığı izinler. Dilekçe ve formu yazdırın, ıslak imzalatın, taranmış evrakı izne yükleyip onayı tamamlayın.</p>
+    {{ tablo(kuyruk.evrak, 'Evrakı bekleyen izin yok.', 'Evrak yükle') }}</div>
   {% endif %}
-  {% if yetki.asistan or yetki.mudur %}
+  {% if yetki.sekreterya or yetki.mudur %}
   <div class="card"><h2>Yönetim Kurulu onayında (Bölge Müdürü izni) <span class="pill s-yk">{{ kuyruk.yk|length }}</span></h2>
-    <p class="small" style="margin-top:-6px">Yönetim Kurulu kararı ya da imzalı evrak gelince izin kaydını açıp onayı işleyin.</p>
-    {{ tablo(kuyruk.yk, 'Yönetim Kurulu onayında bekleyen talep yok.') }}</div>
+    <p class="small" style="margin-top:-6px">Sekreterya formu Yönetim Kurulu kararıyla imzalatır, taranmış evrakı yükleyip onayı tamamlar.</p>
+    {{ tablo(kuyruk.yk, 'Yönetim Kurulu onayında talep yok.') }}</div>
+  <details class="card"><summary><b>Süreçteki tüm talepler ({{ kuyruk.surecte|length }})</b></summary>{{ tablo(kuyruk.surecte, 'Süreçte talep yok.') }}</details>
   {% endif %}
   {% if son %}
-  <div class="card"><h2>Son sonuçlananlar</h2>
-    <div class="tw" style="border:0"><table class="t"><tbody>{% for i in son %}<tr>
-      <td><b>{{ i.ad_soyad }}</b></td><td>{{ IZIN_TURLERI[i.tur] }}</td>
-      <td class="nw">{{ i.baslangic|tarih }}{% if i.bitis and i.bitis != i.baslangic %} – {{ i.bitis|tarih }}{% endif %}</td>
-      <td class="n">{{ i.gun|gun }} gün</td><td><span class="pill s-{{ i.durum }}">{{ IZIN_DURUM[i.durum] }}</span></td>
-      <td><a class="small" href="/izin/{{ i.id }}">Aç</a></td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="card"><h2>Son sonuçlananlar</h2>{{ tablo(son, '') }}</div>
   {% endif %}
 </div>
 {% endblock %}
