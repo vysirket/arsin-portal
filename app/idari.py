@@ -298,8 +298,9 @@ async def izin_talep(request: Request):
     # Talebi birim amiri açtıysa birim onayı verilmiş sayılır; birim sorumlusu yoksa (birim amirleri, müdür) doğrudan asistana gider
     if p["kademe"] == "mudur":
         durum = "yk"                      # Bölge Müdürünün izni Yönetim Kurulu onayına
-    elif p["birim_sorumlusu_id"] and not amiri:
-        durum = "birim"                   # birim amiri onaylayacak
+    elif p["birim_sorumlusu_id"] and not amiri and \
+            (q1("SELECT kademe FROM personel WHERE id=%s", (p["birim_sorumlusu_id"],)) or {}).get("kademe") != "mudur":
+        durum = "birim"                   # birim amiri onaylayacak (amiri Bölge Müdürüyse bu aşama atlanır)
     else:
         durum = "mudur"                   # amiri açtıysa ya da kişi birim amiriyse doğrudan Bölge Müdürüne
     with pool.connection() as con:
@@ -481,16 +482,18 @@ def form_degerleri(i: dict, p: dict, dagilim: list, asan: float, donus) -> dict:
     mudur_izni = p.get("kademe") == "mudur"
     red_birimde = i["durum"] == "reddedildi" and i.get("birim_zamani") and not i.get("mudur_zamani")
     mudur_gecti = i["durum"] in ("evrak", "onaylandi") or (i["durum"] == "reddedildi" and i.get("mudur_zamani"))
-    amir = q1("SELECT ad_soyad, gorev FROM personel WHERE id=%s", (p["birim_sorumlusu_id"],)) if p.get("birim_sorumlusu_id") else None
+    amir = q1("SELECT ad_soyad, gorev, kademe FROM personel WHERE id=%s", (p["birim_sorumlusu_id"],)) if p.get("birim_sorumlusu_id") else None
+    # Birim amiri imzası yalnız birim amirine bağlı personelde; birim amirlerinin (ya da amiri müdür olanların) formunda yalnız Bölge Müdürü imzalar
+    amir_var = bool(amir) and amir["kademe"] != "mudur" and p.get("kademe") == "personel"
     if mudur_izni:
         amir_imza = ""
-        mudur_imza = izin_form.imza_blogu("YÖNETİM KURULU BAŞKANI", "", "", i["durum"] == "onaylandi", i["durum"] == "reddedildi")
+        mudur_imza = izin_form.imza_blogu("ONAY — YÖNETİM KURULU BAŞKANI", "", "", i["durum"] == "onaylandi", i["durum"] == "reddedildi", son=True)
     else:
-        amir_imza = izin_form.imza_blogu("BİRİM AMİRİ", amir["ad_soyad"], amir["gorev"] or "", bool(i.get("birim_zamani")) and not red_birimde,
-                                         bool(red_birimde)) if amir else ""
+        amir_imza = izin_form.imza_blogu("UYGUN GÖRÜŞ — BİRİM AMİRİ", amir["ad_soyad"], amir["gorev"] or "",
+                                         bool(i.get("birim_zamani")) and not red_birimde, bool(red_birimde)) if amir_var else ""
         m = bolge_muduru()
-        mudur_imza = izin_form.imza_blogu("BÖLGE MÜDÜRÜ", m["ad"], m["gorev"], bool(mudur_gecti) and i["durum"] != "reddedildi",
-                                          i["durum"] == "reddedildi" and bool(i.get("mudur_zamani")))
+        mudur_imza = izin_form.imza_blogu("ONAY — BÖLGE MÜDÜRÜ", m["ad"], m["gorev"], bool(mudur_gecti) and i["durum"] != "reddedildi",
+                                          i["durum"] == "reddedildi" and bool(i.get("mudur_zamani")), son=True)
     return {
         "tarih": t(i.get("talep_zamani") or i["baslangic"]), "tc_no": p.get("tc_no"), "ad_soyad": i["ad_soyad"], "gorev": p.get("gorev"),
         "birim": p.get("birim"), "izin_turu": IZIN_TURLERI[i["tur"]].lower(), "izin_yillari": ", ".join(r["yil"] for r in dagilim if r["kullanilacak"]),

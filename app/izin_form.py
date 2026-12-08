@@ -8,7 +8,7 @@ from __future__ import annotations
 import html
 import re
 
-SABLON_SURUM = 2          # şablon yapısı değişince artırılır; eski kayıtlı sürümler kullanılmaz
+SABLON_SURUM = 3          # şablon yapısı değişince artırılır; eski kayıtlı sürümler kullanılmaz
 FORM_ADLARI = {"fr27": "FR.27 Yıllık izin talep formu", "fr28": "FR.28 Mazeret izin formu", "dilekce": "İzin dilekçesi"}
 
 ALANLAR = {
@@ -45,21 +45,19 @@ VARSAYILAN = {
 <p style="text-indent:12mm;margin-top:6mm">{a('tc_no')} TC nolu, Trabzon-Arsin Organize Sanayi Bölge Müdürlüğünde {a('gorev')} olarak çalışan personelinizim.
 {a('izin_yillari')} yılına/yıllarına ait yıllık ücretli iznimi {a('baslangic')} ve {a('bitis')} tarihleri arasında, {a('gun')} gün olarak kullanmak istiyorum.</p>
 <p style="text-indent:12mm">Gereğinin yapılmasını arz ederim.</p>
-{_IMZA}
 <p><b>İzin Kullanacağım Adres:</b> {a('izin_adresi')}</p>
 <p><b>İrtibat Telefonu:</b> {a('izin_telefonu')}</p>
-<div class="bolum">
-<p><b>İzin Bilgisi</b> (işe dönüş: {a('donus')})</p>
+<p style="margin-top:4mm"><b>İzin Bilgisi</b> (işe dönüş: {a('donus')})</p>
 <div>{a('izin_bilgisi')}</div>
-</div>
+{_IMZA}
 <div class="onaylar">{a('amir_imza')}{a('mudur_imza')}</div>""",
     "fr28": _ust("MAZERET İZİN FORMU", "FR.28", "21.01.2016", "01") + f"""
 <p style="text-indent:12mm;margin-top:6mm">{a('baslangic')} ve {a('bitis')} tarihleri arasında ({a('gun')} gün) mazeret izni kullanmak istiyorum.</p>
 <p style="text-indent:12mm">Gereğinin yapılmasını arz ederim.</p>
-{_IMZA}
 <p><b>Mazeret Nedeni:</b> {a('neden')}</p>
 <p><b>Çıkış Saati:</b> {a('cikis_saati')} &nbsp;&nbsp; <b>Dönüş Saati:</b> {a('donus_saati')}</p>
 <p><b>İrtibat Telefonu:</b> {a('izin_telefonu')}</p>
+{_IMZA}
 <div class="onaylar">{a('amir_imza')}{a('mudur_imza')}</div>""",
     "dilekce": f"""<p class="orta b" style="margin-top:10mm">TRABZON ARSİN ORGANİZE SANAYİ BÖLGESİ<br>{a('hitap')}</p>
 <p class="sag" style="margin-top:8mm">{a('tarih')}</p>
@@ -72,11 +70,12 @@ VARSAYILAN = {
 }
 
 
-def imza_blogu(baslik: str, ad: str, gorev: str, uygun: bool, uygun_degil: bool) -> str:
+def imza_blogu(baslik: str, ad: str, gorev: str, uygun: bool, uygun_degil: bool, son: bool = False) -> str:
+    """Onay / imza bloğu. son=True: en alttaki son onaylayan (Bölge Müdürü / YK), ortalı ve 'ONAY' başlıklı."""
     ad_html = f"<b>{html.escape(ad)}</b>" if ad else '<span class="bos">..............................</span>'
     gorev_html = f"<br>{html.escape(gorev)}" if gorev else ""
-    return (f'<div class="onay"><p class="b">{html.escape(baslik)}</p><p>{kutular(uygun, uygun_degil)}</p>'
-            f'<p class="orta" style="margin-top:4mm">{ad_html}{gorev_html}<br>İmza</p><div class="cizgi"></div></div>')
+    return (f'<div class="onay{" son" if son else ""}"><p class="b baslik">{html.escape(baslik)}</p><p class="kutular">{kutular(uygun, uygun_degil)}</p>'
+            f'<p class="orta">{ad_html}{gorev_html}<br>İmza</p><div class="cizgi"></div></div>')
 
 
 _ALAN_RE = re.compile(r'<span\b[^>]*\bdata-alan="(\w+)"[^>]*>.*?</span>', re.S)
