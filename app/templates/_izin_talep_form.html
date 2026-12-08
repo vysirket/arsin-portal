@@ -1,7 +1,6 @@
 <form method="post" action="/izin/talep" class="form-grid izin-form" style="grid-template-columns:1fr 1fr">
   {% if form_personel %}<input type="hidden" name="personel_id" value="{{ form_personel }}">{% endif %}
-  {% if ekip is defined and ekip %}<label class="f" style="grid-column:span 2">Personel
-    <select name="personel_id" required><option value="">— Seçin —</option>{% for r in ekip %}<option value="{{ r.id }}">{{ r.ad_soyad }} (kalan {{ r.o.kalan|gun }} gün)</option>{% endfor %}</select></label>{% endif %}
+  {% if geri_izinlerim is defined and geri_izinlerim %}<input type="hidden" name="geri" value="izinlerim">{% endif %}
   <label class="f" style="grid-column:span 2">İzin türü
     <select name="tur" onchange="this.form.classList.toggle('mazeret', this.value==='mazeret')">
       <option value="yillik">Yıllık ücretli izin (FR.27)</option>

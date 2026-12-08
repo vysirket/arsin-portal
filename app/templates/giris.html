@@ -2,20 +2,57 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Giriş · Arsin OSB Yatırımcı Portalı</title>
+<title>Giriş · Arsin OSB Portalı</title>
 <link rel="stylesheet" href="/static/style.css">
+<style>
+.parola-kutu { position: relative; display: block; }
+.parola-kutu input { width: 100%; padding-right: 74px; }
+.parola-kutu button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: var(--accent-2);
+  font: inherit; font-size: 12.5px; cursor: pointer; padding: 6px 8px; }
+.robot { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: #fafbf9; margin-bottom: 14px; }
+.robot .ust { display: flex; align-items: center; gap: 10px; font-weight: 500; }
+.robot .ust input { width: 22px; height: 22px; accent-color: var(--accent); }
+.robot .kod { display: none; margin-top: 12px; }
+.robot.acik .kod { display: block; }
+.robot .kod-satir { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.robot img { border-radius: 6px; border: 1px solid var(--line); height: 52px; }
+.robot .yenile { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 9px; cursor: pointer; font-size: 16px; }
+.robot input[name=dogrulama] { width: 100%; text-transform: uppercase; letter-spacing: .2em; font-weight: 600; }
+</style>
 </head>
 <body>
 <div class="login">
-  <form class="box" method="post" action="/giris">
+  <form class="box" method="post" action="/giris" id="giris">
     <div class="brand" style="padding:0"><div class="logo" style="background:var(--accent);color:#fff">AOSB</div></div>
-    <h1>Yatırımcı Portalı</h1>
+    <h1>Arsin OSB Portalı</h1>
     <p>Trabzon Arsin Organize Sanayi Bölgesi</p>
     {% if hata %}<div class="err">{{ hata }}</div>{% endif %}
-    <label class="f">Kullanıcı adı<input type="text" name="kullanici_adi" autocomplete="username" required autofocus></label>
-    <label class="f">Parola<input type="password" name="parola" autocomplete="current-password" required></label>
+    <label class="f">Kullanıcı adı<input type="text" name="kullanici_adi" value="{{ kadi or '' }}" autocomplete="username" autocapitalize="none" required {{ '' if kadi else 'autofocus' }}></label>
+    <label class="f">Parola
+      <span class="parola-kutu"><input type="password" name="parola" id="parola" autocomplete="current-password" required {{ 'autofocus' if kadi }}>
+      <button type="button" onclick="goster(this)" aria-label="Parolayı göster">👁 Göster</button></span></label>
+    <div class="robot {{ 'acik' if hata }}" id="robot">
+      <label class="ust"><input type="checkbox" name="robot" {{ 'checked' if hata }} onchange="robotSec(this)"> Ben robot değilim</label>
+      <div class="kod">
+        <div class="kod-satir">
+          <img id="kodimg" alt="Doğrulama kodu" src="{{ '/giris/kod.png?t=%s'|format(t) if hata else '' }}">
+          <button type="button" class="yenile" onclick="yenile()" title="Yeni kod">↻</button>
+        </div>
+        <input type="text" name="dogrulama" maxlength="5" autocomplete="off" placeholder="Resimdeki kodu yazın">
+      </div>
+    </div>
     <button class="btn pri">Giriş yap</button>
   </form>
 </div>
+<script>
+function goster(b){ const i=document.getElementById('parola'); const g=i.type==='password'; i.type=g?'text':'password'; b.textContent=g?'🙈 Gizle':'👁 Göster'; }
+function yenile(){ document.getElementById('kodimg').src='/giris/kod.png?t='+Date.now(); const d=document.querySelector('[name=dogrulama]'); d.value=''; d.focus(); }
+function robotSec(c){ const r=document.getElementById('robot'); r.classList.toggle('acik', c.checked); if(c.checked) yenile(); }
+document.getElementById('giris').addEventListener('submit', e=>{
+  const c=document.querySelector('[name=robot]'), d=document.querySelector('[name=dogrulama]');
+  if(!c.checked){ e.preventDefault(); alert('"Ben robot değilim" kutusunu işaretleyin.'); return; }
+  if(d.value.trim().length<5){ e.preventDefault(); d.focus(); }
+});
+</script>
 </body>
 </html>

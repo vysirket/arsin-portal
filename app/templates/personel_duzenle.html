@@ -17,7 +17,10 @@ sel.addEventListener('change',kontrol); kontrol();
       <label class="f w2">Ad Soyad *<input type="text" name="ad_soyad" value="{{ p.ad_soyad or '' }}" required></label>
       {{ inp('tc_no', 'TC kimlik no') }}
       {{ inp('gorev', 'Görev / unvan') }}
-      {{ inp('birim', 'Birim') }}
+      <label class="f">Birim<select name="birim"><option value="">—</option>
+        {% for b in birimler %}<option {{ 'selected' if p.birim == b.ad }}>{{ b.ad }}</option>{% endfor %}
+        {% if p.birim and p.birim not in birimler|map(attribute='ad')|list %}<option selected>{{ p.birim }}</option>{% endif %}
+      </select><span class="small"><a href="/birimler">Birimleri düzenle</a></span></label>
       <label class="f">Kademe<select name="kademe">{% for k, v in KADEME.items() %}<option value="{{ k }}" {{ 'selected' if (p.kademe or 'personel')==k }}>{{ v }}</option>{% endfor %}</select></label>
       <label class="f">Bağlı olduğu birim amiri<select name="birim_sorumlusu_id"><option value="">— Yok (doğrudan asistana gider) —</option>
         {% for s in tumu %}<option value="{{ s.id }}" {{ 'selected' if p.birim_sorumlusu_id==s.id }}>{{ s.ad_soyad }}</option>{% endfor %}</select></label>

@@ -1,32 +1,92 @@
 {% extends "base.html" %}
-{% block title %}İzinlerim{% endblock %}
+{% block title %}İzinler{% endblock %}
 {% block icerik %}
-<div class="head"><div><h1>İzinlerim</h1><p>Yıllık izin bakiyeniz, talepleriniz ve geçmiş izinleriniz</p></div></div>
-{% if not p %}
-<div class="card"><p class="empty">Kullanıcı hesabınız bir personel kaydına bağlı değil. Yönetici asistanı veya sistem yöneticisiyle görüşün.</p></div>
+<div class="head"><div><h1>{{ 'İzinler' if baskalari else 'İzinlerim' }}</h1>
+  <p>{% if baskalari %}Kendi izin durumunuz ve {{ 'tüm personelin' if yetki.asistan or yetki.mudur else 'ekibinizin' }} izinleri. Yukarıdan kişi seçin.{% else %}Yıllık izin bakiyeniz, talepleriniz ve geçmiş izinleriniz{% endif %}</p></div></div>
+
+{% if kisiler %}
+<div class="kisi-secici card">
+  <div class="satir">
+    {% if u.personel_id %}<a href="/izinlerim?k={{ u.personel_id }}" class="kisi ben {{ 'on' if secili == u.personel_id|string }}">👤 Ben</a>{% endif %}
+    {% if baskalari %}<a href="/izinlerim?k=ekip" class="kisi {{ 'on' if secili == 'ekip' }}">📋 {{ 'Tüm personel özeti' if yetki.asistan or yetki.mudur else 'Ekibim özeti' }}</a>{% endif %}
+  </div>
+  {% for birim, kisiler_ in gruplar %}
+  <div class="satir"><span class="grup">{{ birim }}</span>
+    {% for r in kisiler_ %}<a href="/izinlerim?k={{ r.id }}" class="kisi {{ 'on' if secili == r.id|string }}" title="Kalan {{ r.o.kalan|gun }} gün">{{ r.ad_soyad }}{% if r.izinde %} <span class="nokta" title="Bugün izinde"></span>{% endif %}{% if r.o.bekleyen %} <b class="say">{{ r.o.bekleyen|gun }}</b>{% endif %}</a>{% endfor %}
+  </div>{% endfor %}
+</div>
+{% endif %}
+
+{% if not kisiler %}
+<div class="card"><p class="empty">Hesabınız bir personel kaydına bağlı değil. Yönetici asistanı ya da sistem yöneticisiyle görüşün.</p></div>
+
+{% elif not p %}
+{# ---------- ekip özeti ---------- #}
+<div class="card tw" style="padding:0;margin-top:16px"><table class="t">
+  <thead><tr><th>Ad Soyad</th><th>Birim / görev</th><th>Talebi açan</th><th class="n">Hak</th><th class="n">Kullanılan</th><th class="n">Kalan</th><th class="n">Onayda</th><th>Sonraki hak ediş</th><th>Son izin</th></tr></thead>
+  <tbody>{% for r in baskalari %}<tr>
+    <td><a href="/izinlerim?k={{ r.id }}"><b>{{ r.ad_soyad }}</b></a>{% if r.izinde %} <span class="pill uyari">bugün izinde</span>{% endif %}</td>
+    <td class="small">{{ r.birim or '' }}{% if r.gorev %}<br>{{ r.gorev }}{% endif %}</td>
+    <td class="small">{{ 'Birim amiri' if r.talep_acan == 'amir' else 'Kendisi' }}{% if r.sorumlu_ad %}<br>{{ r.sorumlu_ad }}{% endif %}</td>
+    <td class="n">{{ r.o.hak|gun }}</td><td class="n">{{ r.o.kullanilan|gun }}</td>
+    <td class="n"><b style="color:{{ 'var(--bad)' if r.o.kalan < 0 else 'inherit' }}">{{ r.o.kalan|gun }}</b></td>
+    <td class="n">{{ r.o.bekleyen|gun if r.o.bekleyen else '' }}</td>
+    <td class="small nw">{{ r.o.sonraki_tarih|tarih }} · +{{ r.o.sonraki_gun }}</td>
+    <td class="small nw">{{ r.son_izin|tarih if r.son_izin else '—' }}</td>
+  </tr>{% endfor %}</tbody></table></div>
+
 {% else %}
+{# ---------- seçili kişi ---------- #}
+<div class="secili-baslik">
+  <h2>{{ 'Benim izin durumum' if kendi else p.ad_soyad }}</h2>
+  <span class="small">{{ p.gorev or '' }}{% if p.birim %} · {{ p.birim }}{% endif %}{% if p.sorumlu_ad %} · Amiri: {{ p.sorumlu_ad }}{% endif %}
+    · Talebi {{ 'birim amiri açar' if p.talep_acan == 'amir' else 'kendisi açar' }}</span>
+  {% if yetki.personel and not kendi %}<a class="btn sm" href="/personel/{{ p.id }}" style="margin-left:auto">Personel kartı</a>{% endif %}
+</div>
 {% include "_izin_bakiye.html" %}
 
 <div class="grid g-main" style="margin-top:16px">
   <div class="card">
     <h2>İzin geçmişi</h2>
     <div class="tw" style="border:0"><table class="t">
-      <thead><tr><th>Tarih</th><th>Tür</th><th class="n">Gün</th><th>Durum</th><th></th></tr></thead>
-      <tbody>{% for i in izinler %}<tr>
+      <thead><tr><th>Tarih</th><th>Tür</th><th class="n">Gün</th><th>Durum</th><th>Evrak</th><th></th></tr></thead>
+      <tbody>{% for i in izinler %}<tr style="{{ 'opacity:.55' if i.baslangic < p.ise_giris or i.durum in ['iptal','reddedildi'] }}">
         <td class="nw">{{ i.baslangic|tarih }}{% if i.bitis and i.bitis != i.baslangic %} – {{ i.bitis|tarih }}{% endif %}
           {% if i.baslangic < p.ise_giris %}<div class="small">İşe giriş öncesi, hesaba katılmaz</div>{% endif %}</td>
         <td>{{ IZIN_TURLERI[i.tur] }}</td><td class="n">{{ i.gun|gun }}</td>
-        <td><span class="pill s-{{ i.durum }}">{{ IZIN_DURUM[i.durum] }}</span>{% if i.kaynak != 'sistem' %} <span class="tag">{{ i.kaynak }}</span>{% endif %}</td>
-        <td>{% if i.kaynak == 'sistem' %}<a href="/izin/{{ i.id }}" class="small">Aç</a>{% endif %}</td>
-      </tr>{% else %}<tr><td colspan="5" class="sub">Kayıt yok.</td></tr>{% endfor %}</tbody>
+        <td><span class="pill s-{{ i.durum }}">{{ IZIN_DURUM[i.durum] }}</span>{% if i.kaynak != 'sistem' %}<div class="small">{{ i.kaynak }}</div>{% endif %}</td>
+        <td>{% if i.belge_sayisi %}<span class="tag">📎 {{ i.belge_sayisi }}</span>{% else %}<span class="small">—</span>{% endif %}</td>
+        <td><a class="small" href="/izin/{{ i.id }}">Aç</a></td>
+      </tr>{% else %}<tr><td colspan="6" class="sub">Kayıt yok.</td></tr>{% endfor %}</tbody>
     </table></div>
   </div>
   <div class="card">
-    <h2>Yeni izin talebi</h2>
-    {% if p.talep_acan == 'amir' and not yetki.asistan %}
+    <h2>{{ 'Yeni izin talebi' if kendi else p.ad_soyad ~ ' adına izin talebi' }}</h2>
+    {% if talep_acabilir %}
+      {% if amiri %}<p class="small" style="margin-top:-6px">Bu talebi siz açtığınız için birim onayınız verilmiş sayılır; talep doğrudan yönetici asistanına gider.</p>{% endif %}
+      {% set form_personel = p.id %}{% set geri_izinlerim = true %}{% include "_izin_talep_form.html" %}
+    {% elif kendi %}
       <p class="empty">İzin talebiniz birim amiriniz <b>{{ p.sorumlu_ad }}</b> tarafından açılır. İzin isteğinizi kendisine iletin; açılan talebi ve durumunu bu sayfada görebilirsiniz.</p>
-    {% else %}{% set form_personel = none %}{% include "_izin_talep_form.html" %}{% endif %}
+    {% else %}
+      <p class="empty">Bu personelin talebini kendisi açar; talep onayınıza geldiğinde "İzin onayları" sayfasında görünür.</p>
+    {% endif %}
   </div>
 </div>
 {% endif %}
+<style>
+.kisi-secici { padding: 12px 16px; }
+.kisi-secici .satir { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 5px 0; }
+.kisi-secici .satir + .satir { border-top: 1px dashed var(--line); }
+.kisi-secici .grup { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); width: 190px; flex-shrink: 0; }
+.kisi { display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 20px; border: 1px solid var(--line); background: #fff;
+  color: var(--ink); text-decoration: none; font-size: 13.5px; }
+.kisi:hover { border-color: var(--accent-2); }
+.kisi.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.kisi.ben { font-weight: 600; }
+.kisi .nokta { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); display: inline-block; }
+.kisi .say { font-size: 11px; background: var(--warn-soft); color: var(--warn); border-radius: 9px; padding: 0 6px; }
+.secili-baslik { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 18px 0 10px; }
+.secili-baslik h2 { margin: 0; }
+@media (max-width: 800px) { .kisi-secici .grup { width: 100%; } }
+</style>
 {% endblock %}

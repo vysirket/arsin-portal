@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Birimler{% endblock %}
+{% block icerik %}
+<div class="head"><div><h1>Birimler</h1><p>Personel kartında ve birim yapısı Excel'inde seçilebilen birimler. Ad değişikliği o birimdeki personele de yansır.</p></div>
+  <div class="actions"><a class="btn" href="/personel/birim-sablon.xlsx">Birim yapısı Excel şablonunu indir</a></div></div>
+<div class="grid g-main">
+  <div class="card tw" style="padding:0"><table class="t">
+    <thead><tr><th class="n">Sıra</th><th>Birim</th><th class="n">Personel</th><th>Birim amiri / sorumlusu</th><th></th></tr></thead>
+    <tbody>{% for b in rows %}<tr style="{{ 'opacity:.5' if not b.aktif }}">
+      <td colspan="5" style="padding:0">
+        <form method="post" action="/birimler/kaydet" class="birim-satir">
+          <input type="hidden" name="id" value="{{ b.id }}">
+          <input type="number" name="sira" value="{{ b.sira }}" style="width:64px">
+          <input type="text" name="ad" value="{{ b.ad }}" required style="flex:1;min-width:180px">
+          <span class="n" style="width:70px"><a href="/personel?birim={{ b.ad|urlencode }}">{{ b.kisi }} kişi</a></span>
+          <span class="small" style="width:200px">{{ b.amirler or '—' }}</span>
+          <label class="cb small"><input type="checkbox" name="aktif" {{ 'checked' if b.aktif }}> aktif</label>
+          <button class="btn sm">Kaydet</button>
+          <button class="btn sm danger" formaction="/birimler/{{ b.id }}/sil" onclick="return confirm('Birim silinsin mi?')">Sil</button>
+        </form></td></tr>{% endfor %}</tbody></table></div>
+  <div class="card"><h2>Yeni birim</h2>
+    <form method="post" action="/birimler/kaydet" class="stack">
+      <label class="f">Birim adı<input type="text" name="ad" required placeholder="ör. Çevre Birimi"></label>
+      <label class="f">Sıra<input type="number" name="sira" value="50"></label>
+      <div><button class="btn pri">Ekle</button></div>
+    </form></div>
+</div>
+<style>.birim-satir{display:flex;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}</style>
+{% endblock %}

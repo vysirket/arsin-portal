@@ -1,0 +1,26 @@
+/* FR.27 / FR.28 baskı ve düzenleyici ortak görünümü */
+@page { size: A4; margin: 14mm 16mm; }
+.form-govde { font-family: "Times New Roman", Times, serif; font-size: 12pt; color: #000; line-height: 1.45; }
+body > .sayfa { max-width: 178mm; margin: 0 auto; padding: 8mm 0; }
+.form-govde table.ust { width: 100%; border-collapse: collapse; margin-bottom: 8mm; }
+.form-govde table.ust td { border: 1px solid #000; padding: 3px 6px; font-size: 10pt; }
+.form-govde table.ust td.ad { text-align: center; font-weight: bold; font-size: 13pt; width: 52%; }
+.form-govde table.ust td.logo { width: 18%; text-align: center; font-weight: bold; font-size: 10pt; }
+.form-govde .sag { text-align: right; } .form-govde .orta { text-align: center; } .form-govde .b { font-weight: bold; }
+.form-govde p { line-height: 1.6; margin: 0 0 3mm; text-align: justify; }
+.form-govde .dolu { border-bottom: 1px dotted #000; padding: 0 4px; font-weight: bold; }
+.form-govde .imza { display: flex; justify-content: space-between; margin-top: 6mm; }
+.form-govde .imza > div { min-width: 60mm; text-align: center; }
+.form-govde .imza .cizgi { height: 14mm; }
+.form-govde table.liste { width: 100%; border-collapse: collapse; margin-top: 2mm; }
+.form-govde table.liste th, .form-govde table.liste td { border: 1px solid #000; padding: 3px 6px; font-size: 11pt; text-align: center; }
+.form-govde table.liste tr.b td { font-weight: bold; }
+.form-govde .kutu { display: inline-flex; align-items: center; justify-content: center; width: 12px; height: 12px; border: 1px solid #000; margin: 0 5px 0 14px; vertical-align: -1px; font-size: 10pt; line-height: 1; }
+.form-govde .kutu.x::after { content: "X"; font-weight: bold; }
+.form-govde .bolum { border-top: 1px solid #000; margin-top: 7mm; padding-top: 4mm; }
+/* düzenleyicide alanlar */
+.form-govde .alan { background: #fff2b3; border: 1px dashed #c9a400; border-radius: 3px; padding: 0 4px; font-family: system-ui, sans-serif;
+  font-size: 9.5pt; color: #6b5300; white-space: nowrap; cursor: default; user-select: all; }
+.arac { position: fixed; top: 10px; right: 10px; font-family: system-ui, sans-serif; font-size: 14px; }
+.arac button, .arac a { padding: 8px 14px; font-size: 14px; cursor: pointer; background: #fff; border: 1px solid #bbb; border-radius: 6px; color: #000; text-decoration: none; }
+@media print { .arac { display: none; } body > .sayfa { padding: 0; } }

@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}İzin formları{% endblock %}
+{% block icerik %}
+<link rel="stylesheet" href="/static/form.css">
+<div class="head"><div><h1>İzin formları</h1>
+  <p>Formu aşağıda doğrudan düzenleyin ve kaydedin; bundan sonra oluşturulan tüm formlar bu düzenle çıkar. Sarı kutucuklar sistemin dolduracağı alanlardır.</p></div>
+  <div class="actions"><a class="btn" href="/izin-formlari/onizleme?kod={{ kod }}" target="_blank">Örnek kayıtla önizle</a></div></div>
+<div class="segment" style="margin-bottom:14px">
+  <a href="/izin-formlari?kod=fr27" class="{{ 'on' if kod=='fr27' }}">FR.27 Yıllık izin talep formu</a>
+  <a href="/izin-formlari?kod=fr28" class="{{ 'on' if kod=='fr28' }}">FR.28 Mazeret izin formu</a>
+</div>
+<div class="grid" style="grid-template-columns:minmax(0,1fr) 280px;gap:16px;align-items:start">
+  <div class="card" style="padding:0;overflow:hidden">
+    <div class="arac-cubugu">
+      <button type="button" data-k="bold" title="Kalın"><b>K</b></button>
+      <button type="button" data-k="italic" title="İtalik"><i>İ</i></button>
+      <button type="button" data-k="underline" title="Altı çizili"><u>A</u></button>
+      <span class="ayrac"></span>
+      <button type="button" data-k="justifyLeft" title="Sola">⯇</button>
+      <button type="button" data-k="justifyCenter" title="Ortala">≡</button>
+      <button type="button" data-k="justifyRight" title="Sağa">⯈</button>
+      <button type="button" data-k="justifyFull" title="İki yana">☰</button>
+      <span class="ayrac"></span>
+      <select id="boyut" title="Yazı boyutu"><option value="">Boyut</option><option value="2">Küçük</option><option value="3">Normal</option><option value="4">Büyük</option><option value="5">Çok büyük</option></select>
+      <button type="button" data-k="insertHorizontalRule" title="Yatay çizgi">―</button>
+      <span class="ayrac"></span>
+      <select id="alan-ekle" title="İmlecin olduğu yere alan ekle"><option value="">+ Alan ekle</option>
+        {% for k, v in alanlar.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+      <span class="ayrac"></span>
+      <button type="button" data-k="undo" title="Geri al">↶</button>
+      <button type="button" data-k="redo" title="Yinele">↷</button>
+    </div>
+    <div class="kagit"><div id="editor" class="sayfa form-govde" contenteditable="true">{{ sablon.html|safe }}</div></div>
+  </div>
+  <div class="stack" style="position:sticky;top:16px">
+    <div class="card">
+      <form method="post" action="/izin-formlari/kaydet" id="kaydet-form">
+        <input type="hidden" name="kod" value="{{ kod }}"><input type="hidden" name="html" id="html">
+        <button class="btn pri" style="width:100%">Kaydet</button>
+      </form>
+      <p class="small">{% if sablon.kaydeden %}Son kayıt: {{ sablon.kaydeden }} · {{ sablon.zaman|zaman }}{% else %}Şu an özgün form kullanılıyor.{% endif %}</p>
+      <form method="post" action="/izin-formlari/kaydet" onsubmit="return confirm('Özgün forma dönülsün mü? (Mevcut hali geçmişte kalır)')">
+        <input type="hidden" name="kod" value="{{ kod }}"><button class="btn sm" name="islem" value="varsayilan" style="width:100%">Özgün forma dön</button></form>
+    </div>
+    <div class="card"><h2 style="font-size:14px">Nasıl kullanılır?</h2>
+      <ul class="small" style="padding-left:16px;margin:0;line-height:1.7">
+        <li>Metne tıklayıp yazın, silin, biçimlendirin.</li>
+        <li>Sarı kutucuk = doldurulacak alan. Silebilir, taşıyabilir (kes-yapıştır) ya da "+ Alan ekle" ile yeniden ekleyebilirsiniz.</li>
+        <li>Üst bilgi tablosundaki revizyon tarihi/numarasını doğrudan düzeltin.</li>
+        <li>Kaydettiğiniz her hâl saklanır; aşağıdan geri dönebilirsiniz.</li></ul></div>
+    {% if surumler %}<div class="card"><h2 style="font-size:14px">Önceki sürümler</h2>
+      {% for v in surumler %}<form method="post" action="/izin-formlari/kaydet" style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--line)">
+        <input type="hidden" name="kod" value="{{ kod }}"><input type="hidden" name="surum" value="{{ v.id }}">
+        <span class="small">{{ v.zaman|zaman }}<br>{{ v.kaydeden }}</span>
+        {% if not loop.first %}<button class="btn sm" onclick="return confirm('Bu sürüm geri yüklensin mi?')">Geri yükle</button>{% else %}<span class="tag">kullanılan</span>{% endif %}
+      </form>{% endfor %}</div>{% endif %}
+  </div>
+</div>
+<style>
+.arac-cubugu { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; padding: 8px 10px; border-bottom: 1px solid var(--line); background: #f7f8f6; position: sticky; top: 0; z-index: 2; }
+.arac-cubugu button { min-width: 32px; height: 30px; border: 1px solid var(--line); background: #fff; border-radius: 6px; cursor: pointer; font-size: 14px; }
+.arac-cubugu button:hover { border-color: var(--accent-2); }
+.arac-cubugu select { height: 30px; padding: 2px 6px; }
+.arac-cubugu .ayrac { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+.kagit { background: #e9ece8; padding: 24px; max-height: 78vh; overflow: auto; }
+.kagit .sayfa { background: #fff; width: 178mm; max-width: 100%; margin: 0 auto; padding: 14mm 16mm; box-shadow: 0 2px 10px rgba(0,0,0,.12); outline: none; min-height: 250mm; box-sizing: content-box; }
+</style>
+<script>
+const ed=document.getElementById('editor');
+document.execCommand('styleWithCSS', false, true);
+document.querySelectorAll('.arac-cubugu [data-k]').forEach(b=>b.addEventListener('click',()=>{ ed.focus(); document.execCommand(b.dataset.k,false,null); }));
+let secim=null;
+document.addEventListener('selectionchange',()=>{ const s=window.getSelection(); if(s.rangeCount && ed.contains(s.anchorNode)) secim=s.getRangeAt(0).cloneRange(); });
+document.getElementById('boyut').addEventListener('change',e=>{ if(!e.target.value) return; ed.focus(); if(secim){const s=getSelection(); s.removeAllRanges(); s.addRange(secim);} document.execCommand('fontSize',false,e.target.value); e.target.value=''; });
+document.getElementById('alan-ekle').addEventListener('change',e=>{
+  const k=e.target.value; if(!k) return; const ad=e.target.selectedOptions[0].textContent; e.target.value='';
+  const sp=document.createElement('span'); sp.className='alan'; sp.dataset.alan=k; sp.contentEditable='false'; sp.textContent=ad;
+  ed.focus(); const s=getSelection();
+  if(secim){ s.removeAllRanges(); s.addRange(secim); }
+  if(s.rangeCount && ed.contains(s.anchorNode)){ const r=s.getRangeAt(0); r.deleteContents(); r.insertNode(document.createTextNode(' ')); r.insertNode(sp); }
+  else ed.appendChild(sp);
+});
+let degisti=false; ed.addEventListener('input',()=>degisti=true);
+window.addEventListener('beforeunload',e=>{ if(degisti){ e.preventDefault(); e.returnValue=''; } });
+document.getElementById('kaydet-form').addEventListener('submit',()=>{ degisti=false; document.getElementById('html').value=ed.innerHTML; });
+</script>
+{% endblock %}

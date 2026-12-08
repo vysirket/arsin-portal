@@ -3,13 +3,14 @@ from __future__ import annotations
 
 import io
 import os
+import time
 from datetime import date, datetime
 from decimal import Decimal
 from urllib.parse import urlencode
 
 import bcrypt
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from openpyxl import Workbook
@@ -17,6 +18,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from starlette.middleware.sessions import SessionMiddleware
 
+from . import guvenlik
 from .db import pool, q, q1
 
 HERE = os.path.dirname(__file__)
@@ -130,7 +132,7 @@ PORTAL_YOLLARI = ("/firmalar", "/parseller", "/rehber", "/raporlar", "/etiketler
 @app.middleware("http")
 async def giris_kontrol(request: Request, call_next):
     yol = request.url.path
-    if yol.startswith("/static") or yol in ("/giris", "/saglik"):
+    if yol.startswith("/static") or yol in ("/giris", "/giris/kod.png", "/saglik"):
         return await call_next(request)
     oturum = request.session.get("kullanici")
     u = q1("SELECT * FROM kullanici WHERE kullanici_adi=%s AND aktif", (oturum["kullanici_adi"],)) if oturum else None
@@ -161,16 +163,39 @@ def saglik():
 
 
 # ---------- giriş ----------
+def _giris_sayfa(request: Request, hata=None, kadi="", status=200):
+    return tpl.TemplateResponse(request, "giris.html", {"hata": hata, "kadi": kadi, "t": int(time.time() * 1000)}, status_code=status)
+
+
 @app.get("/giris", response_class=HTMLResponse)
 def giris_form(request: Request):
-    return tpl.TemplateResponse(request, "giris.html", {"hata": None})
+    return _giris_sayfa(request)
+
+
+@app.get("/giris/kod.png")
+def giris_kod(request: Request):
+    kod = guvenlik.yeni_kod(request.session)
+    return Response(guvenlik.kod_png(kod), media_type="image/png", headers={"Cache-Control": "no-store"})
 
 
 @app.post("/giris")
-def giris(request: Request, kullanici_adi: str = Form(...), parola: str = Form(...)):
-    u = q1("SELECT * FROM kullanici WHERE kullanici_adi=%s AND aktif", (kullanici_adi.strip(),))
+def giris(request: Request, kullanici_adi: str = Form(...), parola: str = Form(...), dogrulama: str = Form(""), robot: str = Form("")):
+    kadi = kullanici_adi.strip().lower()
+    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "")).split(",")[0].strip()
+    anahtarlar = (f"ip:{ip}", f"k:{kadi}")
+    kalan = guvenlik.kilitli(*anahtarlar)
+    if kalan:
+        return _giris_sayfa(request, f"Çok sayıda hatalı deneme. {kalan // 60 + 1} dakika sonra tekrar deneyin.", kadi, 429)
+    dogrulama_acik = os.environ.get("GIRIS_DOGRULAMA", "1") != "0"   # yalnız yerel otomatik testler için kapatılabilir
+    if dogrulama_acik and (robot != "on" or not guvenlik.kod_dogru(request.session, dogrulama)):
+        guvenlik.hata_kaydet(*anahtarlar)
+        return _giris_sayfa(request, "Doğrulama kodu hatalı ya da süresi doldu. Yeni kodu yazın.", kadi, 400)
+    u = q1("SELECT * FROM kullanici WHERE kullanici_adi=%s AND aktif", (kadi,))
     if not u or not bcrypt.checkpw(parola.encode(), u["parola_hash"].encode()):
-        return tpl.TemplateResponse(request, "giris.html", {"hata": "Kullanıcı adı veya parola hatalı."}, status_code=401)
+        guvenlik.hata_kaydet(*anahtarlar)
+        return _giris_sayfa(request, "Kullanıcı adı veya parola hatalı.", kadi, 401)
+    guvenlik.basarili(*anahtarlar)
+    request.session.clear()
     request.session["kullanici"] = {"ad": u["ad_soyad"], "kullanici_adi": u["kullanici_adi"], "rol": u["rol"]}
     if u["parola_degistir"]:
         return RedirectResponse("/parola", 303)

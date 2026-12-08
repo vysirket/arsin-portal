@@ -430,3 +430,26 @@ DO $$ BEGIN
   ALTER TABLE personel DROP CONSTRAINT IF EXISTS personel_talep_acan_check;
   ALTER TABLE personel ADD CONSTRAINT personel_talep_acan_check CHECK (talep_acan IN ('amir','kendisi'));
 END $$;
+
+-- ===================== v8: birimler, düzenlenebilir izin formları =====================
+CREATE TABLE IF NOT EXISTS birim (
+    id     serial PRIMARY KEY,
+    ad     text NOT NULL UNIQUE,
+    sira   integer NOT NULL DEFAULT 0,
+    aktif  boolean NOT NULL DEFAULT true
+);
+INSERT INTO birim (ad, sira) VALUES
+ ('Bölge Müdürlüğü', 1), ('İmar ve Ruhsat Birimi', 2), ('Elektrik Dağıtım Birimi', 3), ('Fen İşleri Birimi', 4),
+ ('Proje ve Eğitim Birimi', 5), ('Sekreterlik ve Evrak Kayıt Birimi', 6), ('Basın Birimi', 7), ('Muhasebe Birimi', 8)
+ON CONFLICT (ad) DO NOTHING;
+INSERT INTO birim (ad, sira) SELECT DISTINCT birim, 50 FROM personel WHERE birim IS NOT NULL AND birim <> '' ON CONFLICT (ad) DO NOTHING;
+
+-- FR.27 / FR.28 düzenlenebilir şablonları (her kayıt bir sürüm; en son kayıt kullanılır)
+CREATE TABLE IF NOT EXISTS form_sablon (
+    id        serial PRIMARY KEY,
+    kod       text NOT NULL CHECK (kod IN ('fr27','fr28')),
+    html      text NOT NULL,
+    kaydeden  text,
+    zaman     timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS form_sablon_kod_idx ON form_sablon (kod, zaman DESC);

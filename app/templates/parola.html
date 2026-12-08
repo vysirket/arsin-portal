@@ -8,6 +8,7 @@
     {% if not (u and u.parola_degistir) %}<label class="f">Mevcut parola<input type="password" name="eski" required autocomplete="current-password"></label>{% endif %}
     <label class="f">Yeni parola (en az 10 karakter)<input type="password" name="yeni" minlength="10" required autocomplete="new-password"></label>
     <label class="f">Yeni parola (tekrar)<input type="password" name="yeni2" minlength="10" required autocomplete="new-password"></label>
+    <label class="cb"><input type="checkbox" onchange="document.querySelectorAll('.stack input[type=password], .stack input.gosterilen').forEach(i=>{i.type=this.checked?'text':'password'; i.classList.add('gosterilen')})"> Parolaları göster</label>
     <div><button class="btn pri">Kaydet</button></div>
   </form>
 </div>

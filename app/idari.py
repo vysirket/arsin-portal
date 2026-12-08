@@ -14,6 +14,7 @@ from fastapi import APIRouter, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
 from . import eposta, hatirlatma
+from . import izin_form
 from . import izin_hesap as ih
 from .db import pool, q, q1
 from .main import excel, sayfa, tpl
@@ -168,15 +169,49 @@ def izin_hesapla(bas: str = "", bit: str = ""):
     return JSONResponse({"gun": ih.is_gunu(b, e, t), "donus": ih.ise_donus(e, t).isoformat()})
 
 
+def gorulebilir_personel(request: Request) -> list[dict]:
+    """Kullanıcının izin bilgisini görebileceği personel: kendisi + birim amiriyse ekibi; asistan/müdür/yönetici ise herkes."""
+    u, y = u_(request), request.state.yetki
+    if y.get("asistan") or y.get("mudur"):
+        rows = personel_listesi(True)
+    elif y.get("birim_onay"):
+        rows = personel_listesi(True, u["personel_id"])
+    else:
+        rows = []
+    if u["personel_id"] and not any(r["id"] == u["personel_id"] for r in rows):
+        rows = [r for r in personel_listesi(False) if r["id"] == u["personel_id"]] + rows
+    return rows
+
+
 @router.get("/izinlerim", response_class=HTMLResponse)
 def izinlerim(request: Request):
-    u = u_(request)
-    if not u["personel_id"]:
-        return sayfa(request, "izinlerim.html", p=None, o=None, izinler=[], aktif="izinlerim")
-    p, o = personel_durumu(u["personel_id"])
-    izinler = q("SELECT * FROM izin WHERE personel_id=%s ORDER BY baslangic DESC LIMIT 200", (p["id"],))
-    return sayfa(request, "izinlerim.html", p=p, o=o, izinler=izinler, bugun=date.today(), aktif="izinlerim",
-                 hata=request.query_params.get("hata"), tamam=request.query_params.get("tamam"))
+    u, y = u_(request), request.state.yetki
+    kisiler = gorulebilir_personel(request)
+    baskalari = [r for r in kisiler if r["id"] != u["personel_id"]]
+    k = request.query_params.get("k") or (str(u["personel_id"]) if u["personel_id"] else ("ekip" if baskalari else ""))
+    ctx = dict(kisiler=kisiler, baskalari=baskalari, secili=k, aktif="izinlerim",
+               hata=request.query_params.get("hata"), tamam=request.query_params.get("tamam"), bugun=date.today())
+    # birimlere göre gruplu seçici
+    gruplar = {}
+    for r in baskalari:
+        gruplar.setdefault(r["birim"] or "Birimi belirtilmemiş", []).append(r)
+    ctx["gruplar"] = sorted(gruplar.items(), key=lambda g: g[0])
+    if k == "ekip" or not k:
+        return sayfa(request, "izinlerim.html", p=None, o=None, izinler=[], **ctx)
+    if not k.isdigit() or not any(r["id"] == int(k) for r in kisiler):
+        raise HTTPException(403, "Bu personelin izinlerini görme yetkiniz yok.")
+    p, o = personel_durumu(int(k))
+    izinler = q("""SELECT i.*, (SELECT count(*) FROM belge b WHERE b.tablo='izin' AND b.kayit_id=i.id) AS belge_sayisi
+                   FROM izin i WHERE personel_id=%s ORDER BY baslangic DESC LIMIT 300""", (p["id"],))
+    kendi = p["id"] == u["personel_id"]
+    amiri = bool(u["personel_id"]) and p["birim_sorumlusu_id"] == u["personel_id"]
+    talep_acabilir = y.get("asistan") or amiri or (kendi and p["talep_acan"] == "kendisi")
+    return sayfa(request, "izinlerim.html", p=p, o=o, izinler=izinler, kendi=kendi, amiri=amiri, talep_acabilir=talep_acabilir, **ctx)
+
+
+@router.get("/ekibim")
+def ekibim_yonlendir():
+    return RedirectResponse("/izinlerim?k=ekip", 303)
 
 
 @router.post("/izin/talep")
@@ -191,21 +226,21 @@ async def izin_talep(request: Request):
     if pid != u["personel_id"] and not amiri:
         yetki(request, "asistan")
     if pid == u["personel_id"] and p["talep_acan"] == "amir" and not request.state.yetki["asistan"]:
-        return RedirectResponse("/izinlerim?hata=" + quote(f"İzin talebiniz birim amiriniz {p['sorumlu_ad'] or ''} tarafından açılır."), 303)
-    geri = "/izinlerim" if pid == u["personel_id"] else ("/ekibim" if amiri and not request.state.yetki["asistan"] else f"/personel/{pid}")
+        return RedirectResponse(f"/izinlerim?k={pid}&hata=" + quote(f"İzin talebiniz birim amiriniz {p['sorumlu_ad'] or ''} tarafından açılır."), 303)
+    geri = f"/izinlerim?k={pid}" if (pid == u["personel_id"] or amiri or form.get("geri") == "izinlerim") else f"/personel/{pid}"
     tur = form.get("tur") if form.get("tur") in IZIN_TURLERI else "yillik"
     bas, bit = tarih_(form.get("baslangic")), tarih_(form.get("bitis"))
     if not bas or not bit or bit < bas:
-        return RedirectResponse(f"{geri}?hata=" + quote("Başlangıç ve bitiş tarihlerini kontrol edin."), 303)
+        return RedirectResponse(geri + ("&" if "?" in geri else "?") + "hata=" + quote("Başlangıç ve bitiş tarihlerini kontrol edin."), 303)
     gun = sayi_(form.get("gun")) or ih.is_gunu(bas, bit, tatiller())
     if gun <= 0:
-        return RedirectResponse(f"{geri}?hata=" + quote("Seçilen aralıkta iş günü yok."), 303)
+        return RedirectResponse(geri + ("&" if "?" in geri else "?") + "hata=" + quote("Seçilen aralıkta iş günü yok."), 303)
     if tur == "yillik" and gun > o["kullanilabilir"] and not request.state.yetki["asistan"]:
-        return RedirectResponse(f"{geri}?hata=" + quote(f"Kullanılabilir izniniz {o['kullanilabilir']:g} gün; {gun:g} gün talep edilemez. Yönetici asistanıyla görüşün."), 303)
+        return RedirectResponse(geri + ("&" if "?" in geri else "?") + "hata=" + quote(f"Kullanılabilir izniniz {o['kullanilabilir']:g} gün; {gun:g} gün talep edilemez. Yönetici asistanıyla görüşün."), 303)
     cakisma = q1("""SELECT baslangic FROM izin WHERE personel_id=%s AND durum NOT IN ('reddedildi','iptal') AND bitis IS NOT NULL
                     AND baslangic <= %s AND bitis >= %s LIMIT 1""", (pid, bit, bas))
     if cakisma:
-        return RedirectResponse(f"{geri}?hata=" + quote("Bu tarihlerde başka bir izin kaydı var."), 303)
+        return RedirectResponse(geri + ("&" if "?" in geri else "?") + "hata=" + quote("Bu tarihlerde başka bir izin kaydı var."), 303)
     # Talebi birim amiri açtıysa birim onayı verilmiş sayılır; birim sorumlusu yoksa (birim amirleri, müdür) doğrudan asistana gider
     durum = "birim" if p["birim_sorumlusu_id"] and not amiri else "asistan"
     with pool.connection() as con:
@@ -319,11 +354,17 @@ async def izin_belge(request: Request, iid: int):
     yetki(request, "asistan")
     form = await request.form()
     kim = u_(request)["ad_soyad"]
-    hata = belge_kaydet("izin", iid, form.get("dosya"), form.get("aciklama"), kim)
-    if hata:
-        return RedirectResponse(f"/izin/{iid}?hata=" + quote(hata), 303)
+    geri = f"/izin-evrak?p={i['personel_id']}#i{iid}" if form.get("geri") == "evrak" else f"/izin/{iid}#belgeler"
+    ayr = "&" if "?" in geri.split("#")[0] else "?"
+    dosyalar = [d for d in form.getlist("dosya") if getattr(d, "filename", None)]
+    if not dosyalar:
+        return RedirectResponse(geri.replace("#", f"{ayr}hata=" + quote("Dosya seçilmedi.") + "#", 1), 303)
+    for d in dosyalar:
+        hata = belge_kaydet("izin", iid, d, form.get("aciklama") or "İmzalı izin evrakı", kim, "imzali")
+        if hata:
+            return RedirectResponse(geri.replace("#", f"{ayr}hata=" + quote(f"{d.filename}: {hata}") + "#", 1), 303)
     with pool.connection() as con:
-        hareket(con, iid, kim, "Belge yüklendi", form.get("aciklama"))
+        hareket(con, iid, kim, f"{len(dosyalar)} belge yüklendi", form.get("aciklama"))
         if form.get("onayla") == "on" and i["durum"] in ("asistan", "mudur", "yk"):
             imzalayan = (form.get("imzalayan") or "").strip() or \
                 ("Yönetim Kurulu" if i["kademe"] == "mudur" else (ayar("mudur_adi") or "Bölge Müdürü"))
@@ -331,7 +372,64 @@ async def izin_belge(request: Request, iid: int):
                         "hazirlama_zamani=coalesce(hazirlama_zamani, now()) WHERE id=%s", (f"{imzalayan} (ıslak imza)", kim, iid))
             hareket(con, iid, kim, "İmzalı onay belgesi yüklendi, izin onaylandı", imzalayan)
             izin_bildir(iid)
-    return RedirectResponse(f"/izin/{iid}?tamam=" + quote("Belge yüklendi."), 303)
+    return RedirectResponse(geri.replace("#", f"{ayr}tamam=" + quote(f"{len(dosyalar)} belge yüklendi.") + "#", 1), 303)
+
+
+@router.get("/izin-evrak", response_class=HTMLResponse)
+def izin_evrak(request: Request):
+    """Evrak kayıt: personel seçilir, her iznin yanına imzalı evrak yüklenir."""
+    yetki(request, "asistan")
+    tum = personel_listesi(False)
+    gruplar = {}
+    for r in tum:
+        if r["aktif"]:
+            gruplar.setdefault(r["birim"] or "Birimi belirtilmemiş", []).append(r)
+    pid = request.query_params.get("p")
+    p = izinler = None
+    belge_map = {}
+    if pid and pid.isdigit():
+        p, _ = personel_durumu(int(pid))
+        izinler = q("SELECT * FROM izin WHERE personel_id=%s AND durum <> 'iptal' ORDER BY baslangic DESC", (p["id"],))
+        ids = [i["id"] for i in izinler]
+        if ids:
+            for b in q("SELECT * FROM belge WHERE tablo='izin' AND kayit_id = ANY(%s) ORDER BY yukleme", (ids,)):
+                belge_map.setdefault(b["kayit_id"], []).append(b)
+    sayac = {r["personel_id"]: r for r in q("""SELECT i.personel_id, count(*) AS izin,
+                 count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM belge b WHERE b.tablo='izin' AND b.kayit_id=i.id)) AS evraksiz
+                 FROM izin i WHERE i.durum='onaylandi' GROUP BY 1""")}
+    return sayfa(request, "izin_evrak.html", gruplar=sorted(gruplar.items()), p=p, izinler=izinler, belge_map=belge_map, sayac=sayac,
+                 ayrilanlar=[r for r in tum if not r["aktif"]], aktif="izin_evrak",
+                 hata=request.query_params.get("hata"), tamam=request.query_params.get("tamam"))
+
+
+def form_sablonu(kod: str) -> dict:
+    r = q1("SELECT * FROM form_sablon WHERE kod=%s ORDER BY zaman DESC, id DESC LIMIT 1", (kod,))
+    return r or {"html": izin_form.VARSAYILAN[kod], "kaydeden": None, "zaman": None, "id": None}
+
+
+def _sayi(v) -> str:
+    return "" if v is None else f"{float(v):g}".replace(".", ",")
+
+
+def form_degerleri(i: dict, p: dict, dagilim: list, asan: float, donus) -> dict:
+    t = lambda d: d.strftime("%d.%m.%Y") if d else ""  # noqa: E731
+    mudur_izni = i.get("kademe") == "mudur"
+    red_birimde = i["durum"] == "reddedildi" and i.get("birim_zamani") and not i.get("mudur_zamani")
+    return {
+        "tarih": t(i.get("talep_zamani") or i["baslangic"]), "tc_no": p.get("tc_no"), "ad_soyad": i["ad_soyad"], "gorev": p.get("gorev"),
+        "birim": p.get("birim"), "izin_yillari": ", ".join(r["yil"] for r in dagilim if r["kullanilacak"]),
+        "baslangic": t(i["baslangic"]), "bitis": t(i["bitis"] or i["baslangic"]), "gun": _sayi(i["gun"]), "donus": t(donus),
+        "izin_adresi": i.get("izin_adresi") or p.get("adres"), "izin_telefonu": i.get("izin_telefonu") or p.get("telefon"),
+        "neden": i.get("neden"), "cikis_saati": str(i["cikis_saati"])[:5] if i.get("cikis_saati") else "",
+        "donus_saati": str(i["donus_saati"])[:5] if i.get("donus_saati") else "",
+        "onaylayan_unvan": "Yönetim Kurulu Başkanı" if mudur_izni else "Birim Sorumlusu",
+        "onaylayan_adi": "" if mudur_izni else (i.get("birim_onaylayan") or i.get("sorumlu_ad") or ""),
+        "onay_kutulari": izin_form.kutular(i["durum"] == "onaylandi", i["durum"] == "reddedildi") if mudur_izni else
+        izin_form.kutular(bool(i.get("birim_zamani")) and not red_birimde, bool(red_birimde)),
+        "mudur_unvan": ayar("mudur_unvan") or "Bölge Müdürü", "mudur_adi": ayar("mudur_adi"),
+        "mudur_kutulari": izin_form.kutular(i["durum"] == "onaylandi", i["durum"] == "reddedildi" and bool(i.get("mudur_zamani"))),
+        "yil_tablosu": izin_form.yil_tablosu(dagilim, asan, _sayi), "hazirlayan": i.get("hazirlayan"), "evrak_sayi": i.get("evrak_sayi"),
+    }
 
 
 @router.get("/izin/{iid}/form", response_class=HTMLResponse)
@@ -341,9 +439,56 @@ def izin_formu(request: Request, iid: int):
     onceki = kullanilan_onceki(p, haric_id=iid)
     dagilim, asan = ih.yil_dagilimi(p, onceki, float(i["gun"]) if i["tur"] == "yillik" else 0)
     donus = ih.ise_donus(i["bitis"], tatiller()) if i["bitis"] else None
-    sablon = "form_fr27.html" if i["tur"] == "yillik" else "form_fr28.html"
-    return tpl.TemplateResponse(request, sablon, {"i": i, "p": p, "dagilim": dagilim, "asan": asan, "donus": donus,
-                                                  "kurum": ayar("kurum_adi"), "mudur_unvan": ayar("mudur_unvan"), "mudur_adi": ayar("mudur_adi")})
+    kod = "fr27" if i["tur"] == "yillik" else "fr28"
+    govde = izin_form.doldur(form_sablonu(kod)["html"], form_degerleri(i, p, dagilim, asan, donus))
+    return tpl.TemplateResponse(request, "form_yazdir.html", {"govde": govde, "baslik": f"{kod.upper()} – {i['ad_soyad']}",
+                                                              "duzenle": request.state.yetki.get("asistan"), "kod": kod})
+
+
+# ---------- form şablonu düzenleyici ----------
+@router.get("/izin-formlari", response_class=HTMLResponse)
+def izin_formlari(request: Request):
+    yetki(request, "asistan")
+    kod = request.query_params.get("kod") if request.query_params.get("kod") in izin_form.VARSAYILAN else "fr27"
+    surumler = q("SELECT id, kaydeden, zaman FROM form_sablon WHERE kod=%s ORDER BY zaman DESC, id DESC LIMIT 15", (kod,))
+    return sayfa(request, "izin_formlari.html", kod=kod, sablon=form_sablonu(kod), surumler=surumler, alanlar=izin_form.ALANLAR,
+                 aktif="izin_formlari", tamam=request.query_params.get("tamam"), hata=request.query_params.get("hata"))
+
+
+@router.post("/izin-formlari/kaydet")
+async def izin_formlari_kaydet(request: Request):
+    yetki(request, "asistan")
+    f = await request.form()
+    kod = f.get("kod")
+    if kod not in izin_form.VARSAYILAN:
+        raise HTTPException(400)
+    if f.get("islem") == "varsayilan":
+        h, mesaj = izin_form.VARSAYILAN[kod], "Özgün forma dönüldü."
+    elif f.get("surum"):
+        r = q1("SELECT html FROM form_sablon WHERE id=%s AND kod=%s", (int(f["surum"]), kod))
+        h, mesaj = (r["html"] if r else None), "Seçilen sürüm geri yüklendi."
+    else:
+        h, mesaj = izin_form.temizle(f.get("html") or ""), "Form kaydedildi; yeni formlar bu düzenle çıkacak."
+    if not h or len(h) > 200_000:
+        return RedirectResponse(f"/izin-formlari?kod={kod}&hata=" + quote("Form boş ya da çok büyük."), 303)
+    with pool.connection() as con:
+        con.execute("INSERT INTO form_sablon (kod, html, kaydeden) VALUES (%s,%s,%s)", (kod, h, u_(request)["ad_soyad"]))
+    return RedirectResponse(f"/izin-formlari?kod={kod}&tamam=" + quote(mesaj), 303)
+
+
+@router.get("/izin-formlari/onizleme", response_class=HTMLResponse)
+def izin_formlari_onizleme(request: Request, kod: str = "fr27"):
+    """Son kaydedilen şablonu, o türdeki en son izin kaydıyla (yoksa örnek değerlerle) gösterir."""
+    yetki(request, "asistan")
+    kod = kod if kod in izin_form.VARSAYILAN else "fr27"
+    son = q1("SELECT id FROM izin WHERE tur=%s ORDER BY id DESC LIMIT 1", ("yillik" if kod == "fr27" else "mazeret",))
+    if son:
+        return RedirectResponse(f"/izin/{son['id']}/form", 303)
+    ornek = {k: f"[{v}]" for k, v in izin_form.ALANLAR.items()}
+    ornek.update(onay_kutulari=izin_form.kutular(False, False), mudur_kutulari=izin_form.kutular(False, False),
+                 yil_tablosu=izin_form.yil_tablosu([{"yil": "2025–2026", "sure": 14, "kullanilacak": 5, "kalan": 9}], 0, _sayi))
+    return tpl.TemplateResponse(request, "form_yazdir.html", {"govde": izin_form.doldur(form_sablonu(kod)["html"], ornek),
+                                                              "baslik": f"{kod.upper()} örnek", "duzenle": True, "kod": kod})
 
 
 @router.get("/izin/{iid}/onyazi", response_class=HTMLResponse)
@@ -423,22 +568,131 @@ def personel_listesi(sadece_aktif: bool = True, sorumlu_id: int | None = None):
 @router.get("/personel", response_class=HTMLResponse)
 def personel(request: Request):
     yetki(request, "personel")
-    tumu = request.query_params.get("tumu") == "1"
-    return sayfa(request, "personel_liste.html", rows=personel_listesi(not tumu), tumu=tumu, aktif="personel",
+    durum = request.query_params.get("durum") or ("tumu" if request.query_params.get("tumu") == "1" else "aktif")
+    tum = personel_listesi(False)
+    say = {"aktif": sum(1 for r in tum if r["aktif"]), "ayrilan": sum(1 for r in tum if not r["aktif"]), "tumu": len(tum)}
+    rows = [r for r in tum if durum == "tumu" or (durum == "aktif") == bool(r["aktif"])]
+    if request.query_params.get("birim"):
+        rows = [r for r in rows if r["birim"] == request.query_params["birim"]]
+    return sayfa(request, "personel_liste.html", rows=rows, durum=durum, say=say, aktif="personel",
                  hata=request.query_params.get("hata"), tamam=request.query_params.get("tamam"))
 
 
-@router.get("/ekibim", response_class=HTMLResponse)
-def ekibim(request: Request):
-    """Birim amirinin ekibi: bakiyeler, ekip adına izin talebi, ekibin izinleri."""
-    yetki(request, "birim_onay")
-    u = u_(request)
-    ekip = personel_listesi(True, u["personel_id"])
-    izinler = q("""SELECT i.*, p.ad_soyad FROM izin i JOIN personel p ON p.id=i.personel_id
-                   WHERE p.birim_sorumlusu_id=%s AND (i.durum IN ('birim','asistan','mudur') OR coalesce(i.bitis, i.baslangic) >= current_date - 60)
-                   ORDER BY i.baslangic DESC LIMIT 100""", (u["personel_id"],))
-    return sayfa(request, "ekibim.html", ekip=ekip, izinler=izinler, bugun=date.today(), aktif="ekibim",
+def birim_listesi(sadece_aktif: bool = True):
+    return q(f"""SELECT b.*, (SELECT count(*) FROM personel p WHERE p.birim=b.ad AND p.aktif) AS kisi,
+                       (SELECT string_agg(p.ad_soyad, ', ' ORDER BY p.ad_soyad) FROM personel p WHERE p.birim=b.ad AND p.aktif AND p.kademe<>'personel') AS amirler
+                FROM birim b {'WHERE b.aktif' if sadece_aktif else ''} ORDER BY b.sira, b.ad""")
+
+
+@router.get("/birimler", response_class=HTMLResponse)
+def birimler(request: Request):
+    yetki(request, "personel")
+    return sayfa(request, "birimler.html", rows=birim_listesi(False), aktif="birimler",
                  hata=request.query_params.get("hata"), tamam=request.query_params.get("tamam"))
+
+
+@router.post("/birimler/kaydet")
+async def birim_kaydet(request: Request):
+    yetki(request, "personel")
+    f = await request.form()
+    ad = (f.get("ad") or "").strip()
+    bid = int(f["id"]) if f.get("id") else None
+    if not ad:
+        return RedirectResponse("/birimler?hata=" + quote("Birim adı boş olamaz."), 303)
+    with pool.connection() as con:
+        if con.execute("SELECT 1 FROM birim WHERE lower(ad)=lower(%s) AND id IS DISTINCT FROM %s", (ad, bid)).fetchone():
+            return RedirectResponse("/birimler?hata=" + quote(f"'{ad}' adlı birim zaten var."), 303)
+        if bid:
+            eski = con.execute("SELECT ad FROM birim WHERE id=%s", (bid,)).fetchone()["ad"]
+            con.execute("UPDATE birim SET ad=%s, sira=%s, aktif=%s WHERE id=%s", (ad, int(f.get("sira") or 0), f.get("aktif") == "on", bid))
+            con.execute("UPDATE personel SET birim=%s WHERE birim=%s", (ad, eski))   # yeniden adlandırma personele de yansır
+        else:
+            con.execute("INSERT INTO birim (ad, sira) VALUES (%s, %s)", (ad, int(f.get("sira") or 0) or 50))
+    return RedirectResponse("/birimler?tamam=" + quote("Kaydedildi."), 303)
+
+
+@router.post("/birimler/{bid}/sil")
+def birim_sil(request: Request, bid: int):
+    yetki(request, "personel")
+    b = q1("SELECT b.ad, (SELECT count(*) FROM personel p WHERE p.birim=b.ad) AS n FROM birim b WHERE b.id=%s", (bid,))
+    if b and b["n"]:
+        return RedirectResponse("/birimler?hata=" + quote(f"'{b['ad']}' biriminde {b['n']} personel var; önce personelin birimini değiştirin ya da birimi pasif yapın."), 303)
+    with pool.connection() as con:
+        con.execute("DELETE FROM birim WHERE id=%s", (bid,))
+    return RedirectResponse("/birimler", 303)
+
+
+TALEP_ACAN_METIN = {"amir": "Birim amiri açar", "kendisi": "Kendisi açar"}
+ROL_METIN = {"personel": "Personel", "birim_amiri": "Birim amiri", "mudur": "Bölge müdürü"}
+
+
+@router.get("/personel/birim-sablon.xlsx")
+def birim_sablon(request: Request):
+    """Personel listesi ve mevcut birim yapısıyla doldurulmuş, açılır listeli Excel şablonu (TC kimlik no içermez)."""
+    yetki(request, "personel")
+    import io
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    from openpyxl.worksheet.datavalidation import DataValidation
+    from fastapi.responses import StreamingResponse
+    asistanlar = {r["personel_id"] for r in q("SELECT personel_id FROM kullanici WHERE izin_rol='asistan' AND personel_id IS NOT NULL")}
+    rows = q("""SELECT p.*, s.ad_soyad AS amir FROM personel p LEFT JOIN personel s ON s.id=p.birim_sorumlusu_id
+                WHERE p.aktif ORDER BY p.ad_soyad""")
+    birim_adlari = [b["ad"] for b in birim_listesi()]
+    F = "Arial"
+    wb = Workbook(); ws = wb.active; ws.title = "Personel"
+    bas = ["Sıra", "Ad Soyad", "İşe Giriş", "Görev / Unvan", "Birim", "Birim amiri mi?", "Bağlı olduğu birim amiri",
+           "İzin akışındaki rolü", "İzin talebini kim açar", "E-posta"]
+    gen = [6, 26, 12, 26, 30, 14, 26, 20, 22, 30]
+    ince = Side(style="thin", color="BFC5BF"); kenar = Border(left=ince, right=ince, top=ince, bottom=ince)
+    ws["A1"] = "ARSİN OSB – PERSONEL BİRİM YAPISI"; ws["A1"].font = Font(name=F, bold=True, size=13)
+    ws["A2"] = f"Portaldan indirildi: {date.today():%d.%m.%Y}. Sarı hücreleri açılır listelerden seçin; doldurup Personel sayfasından geri yükleyin."
+    ws["A2"].font = Font(name=F, italic=True, size=9, color="555555")
+    for i, (h, w) in enumerate(zip(bas, gen), 1):
+        c = ws.cell(4, i, h); c.font = Font(name=F, bold=True, color="FFFFFF"); c.fill = PatternFill("solid", fgColor="1F4E46")
+        c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True); c.border = kenar
+        ws.column_dimensions[c.column_letter].width = w
+    ws.row_dimensions[4].height = 32
+    sari = PatternFill("solid", fgColor="FFF2B3")
+    ilk, son = 5, 4 + len(rows)
+    for n, p in enumerate(rows, 1):
+        r = 4 + n
+        rol = "Yönetici asistanı" if p["id"] in asistanlar else ROL_METIN[p["kademe"]]
+        vals = [n, p["ad_soyad"], p["ise_giris"], p["gorev"], p["birim"], "Evet" if p["kademe"] != "personel" else "Hayır",
+                p["amir"], rol, TALEP_ACAN_METIN[p["talep_acan"]], p["eposta"]]
+        for i, v in enumerate(vals, 1):
+            c = ws.cell(r, i, v); c.font = Font(name=F, size=10); c.border = kenar
+            if i >= 4:
+                c.fill = sari
+        ws.cell(r, 3).number_format = "dd.mm.yyyy"
+    ws.freeze_panes = "C5"; ws.auto_filter.ref = f"A4:J{max(son, 5)}"
+    bs = wb.create_sheet("Birimler")
+    bs["A1"] = "Birim adı"; bs["A1"].font = Font(name=F, bold=True); bs.column_dimensions["A"].width = 40
+    bs["B1"] = "Yeni birim eklemek için listenin altına yazın (en çok 60 satır)."; bs["B1"].font = Font(name=F, italic=True, size=9, color="555555")
+    for i, ad in enumerate(birim_adlari, 2):
+        bs.cell(i, 1, ad).font = Font(name=F, size=10)
+    hucre = f"{ilk}:{max(son, ilk)}"
+    a, b = hucre.split(":")
+    for kol, formul in (("E", "=Birimler!$A$2:$A$61"), ("F", '"Evet,Hayır"'), ("G", f"=$B${ilk}:$B${max(son, ilk)}"),
+                        ("H", '"Personel,Birim amiri,Yönetici asistanı,Bölge müdürü"'), ("I", '"Birim amiri açar,Kendisi açar"')):
+        dv = DataValidation(type="list", formula1=formul, allow_blank=True, showErrorMessage=kol != "E",
+                            errorTitle="Listeden seçin", error="Lütfen listedeki değerlerden birini seçin.")
+        dv.add(f"{kol}{a}:{kol}{b}"); ws.add_data_validation(dv)
+    ac = wb.create_sheet("Nasıl doldurulur"); ac.column_dimensions["A"].width = 30; ac.column_dimensions["B"].width = 95
+    for i, (k, v) in enumerate([
+        ("Birim", "Birimler sayfasındaki listeden seçilir. Yeni birim gerekiyorsa önce Birimler sayfasına ekleyin."),
+        ("Birim amiri mi?", "Başka personelin iznini ilk onaylayan / talebini açan kişiyse 'Evet'."),
+        ("Bağlı olduğu birim amiri", "Kişinin bağlı olduğu amir. Birim amirleri ve Bölge Müdürü için boş bırakın."),
+        ("İzin akışındaki rolü", "Personel / Birim amiri / Yönetici asistanı / Bölge müdürü. Bölge müdürünün izni Yönetim Kurulu onayına gider."),
+        ("İzin talebini kim açar", "Birim amiri açar: saha personeli (talebi amiri açar). Kendisi açar: talebini kendisi açar, amirinin onayına gider."),
+        ("E-posta", "Bildirimler için. Boş bırakılabilir."),
+        ("Güvenlik", "Bu dosyada TC kimlik numarası yoktur. Yine de kişisel veri içerir; işiniz bitince silin."),
+    ], 1):
+        ac.cell(i, 1, k).font = Font(name=F, bold=True, size=10)
+        c = ac.cell(i, 2, v); c.font = Font(name=F, size=10); c.alignment = Alignment(wrap_text=True, vertical="top")
+    bio = io.BytesIO(); wb.save(bio); bio.seek(0)
+    return StreamingResponse(bio, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                             headers={"Content-Disposition": f'attachment; filename="arsin-birim-yapisi-{date.today():%Y%m%d}.xlsx"'})
 
 
 @router.post("/personel/birim-excel")
@@ -465,6 +719,13 @@ async def personel_birim_excel(request: Request):
     kol = lambda ad: bas.index(ad) if ad in bas else None  # noqa: E731
     k_ad, k_gorev, k_birim, k_amir_mi, k_amir, k_rol, k_eposta = (kol("Ad Soyad"), kol("Görev / Unvan"), kol("Birim"), kol("Birim amiri mi?"),
                                                                    kol("Bağlı olduğu birim amiri"), kol("İzin akışındaki rolü"), kol("E-posta"))
+    yeni_birim = 0
+    if "Birimler" in wb.sheetnames:
+        with pool.connection() as con:
+            for (ad, *_) in wb["Birimler"].iter_rows(min_row=2, values_only=True):
+                if ad and str(ad).strip():
+                    yeni_birim += con.execute("INSERT INTO birim (ad, sira) VALUES (%s, 50) ON CONFLICT (ad) DO NOTHING", (str(ad).strip(),)).rowcount
+    k_acan = kol("İzin talebini kim açar")
     personel = {anahtar(r["ad_soyad"]): r for r in q("SELECT id, ad_soyad FROM personel")}
     deger = lambda r, k: (str(r[k]).strip() if k is not None and k < len(r) and r[k] not in (None, "") else None)  # noqa: E731
     islenen, bulunamayan = 0, []
@@ -484,14 +745,20 @@ async def personel_birim_excel(request: Request):
             if amir_ad and not amir:
                 bulunamayan.append(f"{amir_ad} (birim amiri olarak)")
             amir_id = amir["id"] if amir and amir["id"] != p["id"] else None
-            con.execute("""UPDATE personel SET talep_acan=%s WHERE id=%s""",
-                        ("amir" if amir_id and kademe == "personel" else "kendisi", p["id"]))
+            acan = (deger(r, k_acan) or "").lower()
+            talep_acan = ("amir" if "amir" in acan else "kendisi") if acan else ("amir" if amir_id and kademe == "personel" else "kendisi")
+            if not amir_id:
+                talep_acan = "kendisi"
+            birim_ad = deger(r, k_birim)
+            if birim_ad:
+                con.execute("INSERT INTO birim (ad, sira) VALUES (%s, 50) ON CONFLICT (ad) DO NOTHING", (birim_ad,))
+            con.execute("""UPDATE personel SET talep_acan=%s WHERE id=%s""", (talep_acan, p["id"]))
             con.execute("""UPDATE personel SET gorev=coalesce(%s, gorev), birim=coalesce(%s, birim), eposta=coalesce(%s, eposta),
                            kademe=%s, birim_sorumlusu_id=%s WHERE id=%s""",
                         (deger(r, k_gorev), deger(r, k_birim), deger(r, k_eposta), kademe,
                          amir["id"] if amir and amir["id"] != p["id"] else None, p["id"]))
             islenen += 1
-    mesaj = f"{islenen} personelin birim bilgisi güncellendi."
+    mesaj = f"{islenen} personelin birim bilgisi güncellendi." + (f" {yeni_birim} yeni birim eklendi." if yeni_birim else "")
     if bulunamayan:
         return RedirectResponse("/personel?tamam=" + quote(mesaj) + "&hata=" + quote("Eşleşmeyen adlar: " + ", ".join(bulunamayan)), 303)
     return RedirectResponse("/personel?tamam=" + quote(mesaj), 303)
@@ -514,7 +781,8 @@ def personel_excel(request: Request):
 @router.get("/personel/yeni", response_class=HTMLResponse)
 def personel_yeni(request: Request):
     yetki(request, "personel")
-    return sayfa(request, "personel_duzenle.html", p={"aktif": True, "izin_duzeltme": 0}, tumu=q("SELECT id, ad_soyad FROM personel WHERE aktif ORDER BY ad_soyad"), aktif="personel")
+    return sayfa(request, "personel_duzenle.html", p={"aktif": True, "izin_duzeltme": 0}, tumu=q("SELECT id, ad_soyad FROM personel WHERE aktif ORDER BY ad_soyad"),
+                 birimler=birim_listesi(), aktif="personel")
 
 
 @router.get("/personel/{pid}", response_class=HTMLResponse)
@@ -534,7 +802,8 @@ def personel_detay(request: Request, pid: int):
 def personel_duzenle(request: Request, pid: int):
     yetki(request, "personel")
     p, _ = personel_durumu(pid)
-    return sayfa(request, "personel_duzenle.html", p=p, tumu=q("SELECT id, ad_soyad FROM personel WHERE aktif AND id<>%s ORDER BY ad_soyad", (pid,)), aktif="personel")
+    return sayfa(request, "personel_duzenle.html", p=p, tumu=q("SELECT id, ad_soyad FROM personel WHERE aktif AND id<>%s ORDER BY ad_soyad", (pid,)),
+                 birimler=birim_listesi(), aktif="personel")
 
 
 @router.post("/personel/kaydet")
@@ -578,6 +847,8 @@ async def personel_izin_ekle(request: Request, pid: int):
                              VALUES (%s,%s,%s,%s,%s,%s,'onaylandi','elle giriş',%s,%s,now()) RETURNING id""",
                           (pid, tur, bas, bit, gun, (f.get("neden") or "").strip() or None, kim, f"{kim} (elle giriş)")).fetchone()["id"]
         hareket(con, iid, kim, "Onaylı izin elle işlendi")
+    if f.get("geri") == "evrak":
+        return RedirectResponse(f"/izin-evrak?p={pid}&tamam=" + quote("İzin kaydı eklendi; evrakını yükleyebilirsiniz.") + f"#i{iid}", 303)
     return RedirectResponse(f"/personel/{pid}?tamam=" + quote("İzin işlendi."), 303)
 
 

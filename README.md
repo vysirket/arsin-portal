@@ -21,7 +21,10 @@ FastAPI + PostgreSQL + sunucu tarafı sayfalar (Noven Gateway ile aynı teknoloj
 
 | Bölüm | İçerik |
 |---|---|
-| İzinlerim | Her personel kendi bakiyesini (hak / kullanılan / kalan / sonraki hak ediş) görür, yıllık veya mazeret izni talep eder |
+| İzinler | Üstteki kişi seçiciyle "Ben" ve ekibim / tüm personel arasında geçiş: bakiye, izin geçmişi, talep (birim amiri ekibi adına açar) |
+| İmzalı evrak yükle | Personel seçilir, her iznin yanına taranmış imzalı form yüklenir (Excel'den gelen eski izinler dahil) |
+| İzin formları | FR.27 / FR.28 ekranda düzenlenir; kaydedilen düzen sonraki tüm formlarda kullanılır, eski sürümlere dönülebilir |
+| Birimler | Birim listesi; birim yapısı Excel şablonu portaldan indirilir, doldurulup yüklenir |
 | İzin onayları | Personel → Birim sorumlusu → Yönetici asistanı (FR.27/FR.28 formu + ön yazı) → Müdür. İmzalı belge yüklenir; e-posta bildirimi |
 | Personel ve izinler | Personel kartı, yıllara göre hak ediş, izin arşivi, geçmiş izin işleme, Excel |
 | Resmi tatiller | Gün hesabında düşülen tatiller (arife yarım gün) |
@@ -64,6 +67,7 @@ Günlük işler:
 | Günlük sözleşme hatırlatma e-postası (cron) | `10 8 * * * cd /opt/arsin-portal && bash deploy/hatirlat.sh >> /var/log/arsin-hatirlat.log 2>&1` |
 | Yedek | `bash deploy/yedekle.sh` (veritabanı + yüklenen belgeler, yedekler/ klasörü, 14 gün) |
 | Günlük | `docker compose logs --tail 50 app` |
+| Kullanıcı ekle / parola sıfırla | `docker compose exec app python -m app.cli kullanici-ekle --kullanici ali --ad "Ali Veli" --rol yonetici [--personel "Ali VELİ"] [--izin-rol asistan\|mudur] [--parola-sabit]` |
 | Sunucu içinden deneme | `curl http://127.0.0.1:8100/saglik` |
 | Caddy bloğunu kaldırma (geri alma) | `bash deploy/caddy-kaldir.sh` |
 | Portalı tamamen durdurma | `docker compose down` (veri volume'da kalır) |
@@ -82,3 +86,7 @@ python -m app.access_import /yol/data.mdb --sifirla   # mdbtools gerekir
 python -m app.cli kullanici-ekle --kullanici demo --ad "Demo" --rol yonetici
 uvicorn app.main:app --reload --port 8010
 ```
+
+### Giriş güvenliği
+Girişte "Ben robot değilim" kutusu ve resimli doğrulama kodu istenir; aynı IP ya da kullanıcı adıyla 10 dakikada 5 hatalı denemede
+giriş 10 dakika kilitlenir. `GIRIS_DOGRULAMA=0` yalnız yerel otomatik testler içindir, sunucuda **kullanılmaz**.

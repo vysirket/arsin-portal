@@ -4,10 +4,13 @@
 <div class="head">
   <div><h1>Personel ve izinler</h1><p>{{ rows|length }} personel · yıllık izin bakiyeleri işe giriş yıl dönümlerine göre otomatik güncellenir</p></div>
   <div class="actions">
-    <a class="btn" href="/personel{{ '' if tumu else '?tumu=1' }}">{{ 'Yalnız aktifler' if tumu else 'Ayrılanları da göster' }}</a>
     <a class="btn" href="/personel/excel">Excel</a>
     <a class="btn pri" href="/personel/yeni">+ Yeni personel</a>
   </div>
+</div>
+<div class="segment" role="tablist" style="margin-bottom:14px">
+  {% for k, ad in [('aktif','Çalışanlar'),('ayrilan','Ayrılanlar'),('tumu','Tümü')] %}
+  <a href="/personel?durum={{ k }}" class="{{ 'on' if durum == k }}">{{ ad }} <b>{{ say[k] }}</b></a>{% endfor %}
 </div>
 <div class="card tw"><table class="t">
   <thead><tr><th>Ad Soyad</th><th>Görev</th><th>İşe giriş</th><th class="n">Kıdem</th><th class="n">Hak</th><th class="n">Kullanılan</th>
@@ -27,9 +30,12 @@
     <td><a class="small" href="/personel/{{ r.id }}">Aç</a></td>
   </tr>{% else %}<tr><td colspan="10" class="sub">Personel kaydı yok. Excel'den aktarın ya da yeni personel ekleyin.</td></tr>{% endfor %}</tbody>
 </table></div>
-<details class="card" style="margin-top:16px"><summary><b>Birim yapısını Excel'den yükle</b> <span class="small">(görev, birim, birim amiri, kademe, e-posta)</span></summary>
-  <form method="post" action="/personel/birim-excel" enctype="multipart/form-data" class="inline-form" style="margin-top:12px">
-    <input type="file" name="dosya" accept=".xlsx" required><button class="btn pri">Yükle</button>
-    <span class="small">"Personel birim amirleri" Excel şablonu; adlar portaldaki adlarla eşleştirilir.</span></form></details>
+<div class="card" style="margin-top:16px"><h2>Birim yapısını Excel ile güncelle</h2>
+  <ol class="small" style="margin:0 0 12px;padding-left:18px;line-height:1.8">
+    <li><a href="/personel/birim-sablon.xlsx"><b>Şablonu indirin</b></a>: güncel personel listesi ve mevcut birim yapısıyla dolu gelir.</li>
+    <li>Sarı hücrelerde birim, birim amiri, bağlı olduğu amir ve talebi kimin açacağını açılır listelerden seçin. Birimler <a href="/birimler">Birimler</a> sayfasından gelir.</li>
+    <li>Doldurduğunuz dosyayı aşağıdan yükleyin.</li></ol>
+  <form method="post" action="/personel/birim-excel" enctype="multipart/form-data" class="inline-form">
+    <input type="file" name="dosya" accept=".xlsx" required><button class="btn pri">Yükle</button></form></div>
 <p class="small" style="margin-top:10px">Hak ediş: 1–5. yıl 14 gün, 6–14. yıl 20 gün, 15. yıl ve sonrası 26 gün; hak ediş tarihinde 50 yaş ve üzeri olanlara 26 gün. Turuncu: 60 günden fazla birikmiş izin.</p>
 {% endblock %}
