@@ -11,7 +11,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
 
-RUN useradd --create-home --uid 10002 arsin
+RUN useradd --create-home --uid 10002 arsin && mkdir -p /srv/veri/belgeler && chown -R arsin:arsin /srv/veri
 USER arsin
 
 EXPOSE 8000

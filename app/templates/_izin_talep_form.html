@@ -1,0 +1,36 @@
+<form method="post" action="/izin/talep" class="form-grid izin-form" style="grid-template-columns:1fr 1fr">
+  {% if form_personel %}<input type="hidden" name="personel_id" value="{{ form_personel }}">{% endif %}
+  <label class="f" style="grid-column:span 2">İzin türü
+    <select name="tur" onchange="this.form.classList.toggle('mazeret', this.value==='mazeret')">
+      <option value="yillik">Yıllık ücretli izin (FR.27)</option>
+      <option value="mazeret">Mazeret izni (FR.28)</option>
+      <option value="ucretsiz">Ücretsiz izin</option>
+      <option value="diger">Diğer</option>
+    </select></label>
+  <label class="f">Başlangıç<input type="date" name="baslangic" required></label>
+  <label class="f">Bitiş<input type="date" name="bitis" required></label>
+  <label class="f">İş günü<input type="text" name="gun" inputmode="decimal" placeholder="otomatik"></label>
+  <div class="f small" style="align-self:end" data-donus></div>
+  <label class="f yalniz-mazeret">Çıkış saati<input type="time" name="cikis_saati"></label>
+  <label class="f yalniz-mazeret">Dönüş saati<input type="time" name="donus_saati"></label>
+  <label class="f" style="grid-column:span 2"><span><span class="yalniz-mazeret">Mazeret nedeni</span><span class="yalniz-yillik">Açıklama (isteğe bağlı)</span></span><input type="text" name="neden"></label>
+  <label class="f">İzinde bulunacağı adres<input type="text" name="izin_adresi"></label>
+  <label class="f">İzindeyken telefon<input type="text" name="izin_telefonu"></label>
+  <div style="grid-column:span 2;display:flex;justify-content:space-between;align-items:center;gap:8px">
+    <span class="small">Gün sayısı hafta içi ve resmi tatiller düşülerek hesaplanır; yarım gün için 0,5 yazabilirsiniz.</span>
+    <button class="btn pri">Talep oluştur</button>
+  </div>
+</form>
+<style>.izin-form:not(.mazeret) .yalniz-mazeret{display:none}.izin-form.mazeret .yalniz-yillik{display:none}</style>
+<script>
+(function(){
+  const f=document.currentScript.previousElementSibling.previousElementSibling;
+  const b=f.querySelector('[name=baslangic]'), e=f.querySelector('[name=bitis]'), g=f.querySelector('[name=gun]'), d=f.querySelector('[data-donus]');
+  async function hesap(){
+    if(!b.value) return; if(!e.value || e.value<b.value) e.value=b.value;
+    const r=await fetch(`/izin/hesapla?bas=${b.value}&bit=${e.value}`); const j=await r.json();
+    g.value=String(j.gun).replace('.',','); d.textContent=j.donus?('İşe dönüş: '+j.donus.split('-').reverse().join('.')):'';
+  }
+  b.addEventListener('change',hesap); e.addEventListener('change',hesap);
+})();
+</script>

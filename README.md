@@ -17,6 +17,21 @@ FastAPI + PostgreSQL + sunucu tarafı sayfalar (Noven Gateway ile aynı teknoloj
 | Eğitimler | Eğitim / toplantı kayıtları (ekle, düzenle) |
 | Veri kontrol | Access aktarımında birleştirilen ve eksik kayıtlar |
 
+**İdari İşler** (sol menüde ayrı grup):
+
+| Bölüm | İçerik |
+|---|---|
+| İzinlerim | Her personel kendi bakiyesini (hak / kullanılan / kalan / sonraki hak ediş) görür, yıllık veya mazeret izni talep eder |
+| İzin onayları | Personel → Birim sorumlusu → Yönetici asistanı (FR.27/FR.28 formu + ön yazı) → Müdür. İmzalı belge yüklenir; e-posta bildirimi |
+| Personel ve izinler | Personel kartı, yıllara göre hak ediş, izin arşivi, geçmiş izin işleme, Excel |
+| Resmi tatiller | Gün hesabında düşülen tatiller (arife yarım gün) |
+| Sözleşme takibi | Kurum/firma, hizmet türü, süre, bedel, ödeme periyodu ve planı, ödeme durumu, belge yükleme, bitiş/ödeme uyarıları |
+| Yönetim | Kullanıcılar (rol, izin rolü, sözleşme yetkisi, personelden toplu hesap), ayarlar (ön yazı şablonu, hatırlatma alıcıları) |
+
+Yıllık izin hakkı: 1–5. yıl 14, 6–14. yıl 20, 15. yıl ve sonrası 26 gün; hak ediş tarihinde 50 yaş ve üzeri 26 gün.
+Hak her işe giriş yıl dönümünde eklenir, kullanılmayan izin birikir. Gün sayısı hafta içi günlerden resmi tatiller düşülerek hesaplanır;
+mazeret izni yıllık izinden düşmez.
+
 ## Sunucuya kurulum (Noven Gateway'in çalıştığı sunucu)
 
 Portal, Gateway'den **ayrı bir Docker projesidir**: kendi veritabanı ve volume'u vardır, Gateway'in
@@ -45,14 +60,17 @@ Günlük işler:
 | İş | Komut |
 |---|---|
 | Güncelleme | `bash deploy/guncelle.sh` |
-| Yedek | `bash deploy/yedekle.sh` (yedekler/ klasörü, 14 gün) |
+| Personel ve izin Excel'ini aktarma | `bash deploy/personel_aktar.sh /root/izin.xlsx` (sonra Excel'i silin) |
+| Günlük sözleşme hatırlatma e-postası (cron) | `10 8 * * * cd /opt/arsin-portal && bash deploy/hatirlat.sh >> /var/log/arsin-hatirlat.log 2>&1` |
+| Yedek | `bash deploy/yedekle.sh` (veritabanı + yüklenen belgeler, yedekler/ klasörü, 14 gün) |
 | Günlük | `docker compose logs --tail 50 app` |
 | Sunucu içinden deneme | `curl http://127.0.0.1:8100/saglik` |
 | Caddy bloğunu kaldırma (geri alma) | `bash deploy/caddy-kaldir.sh` |
 | Portalı tamamen durdurma | `docker compose down` (veri volume'da kalır) |
 
 > `data.mdb` ve `.env` GitHub'a gönderilmez (`.gitignore`). Access verisinde kişisel bilgiler var;
-> aktarımdan sonra `data.mdb`'yi sunucudan silin. Portal şifreleri aktarımda bcrypt ile özetlenir.
+> aktarımdan sonra `data.mdb`'yi ve personel Excel'ini (TC kimlik numaraları) sunucudan silin.
+> E-posta bildirimleri için `.env`'e `SMTP_*` değerlerini girip `docker compose up -d` çalıştırın. Portal şifreleri aktarımda bcrypt ile özetlenir.
 
 ## Geliştirme
 

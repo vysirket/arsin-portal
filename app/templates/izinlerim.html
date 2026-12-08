@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}İzinlerim{% endblock %}
+{% block icerik %}
+<div class="head"><div><h1>İzinlerim</h1><p>Yıllık izin bakiyeniz, talepleriniz ve geçmiş izinleriniz</p></div></div>
+{% if not p %}
+<div class="card"><p class="empty">Kullanıcı hesabınız bir personel kaydına bağlı değil. Yönetici asistanı veya sistem yöneticisiyle görüşün.</p></div>
+{% else %}
+{% include "_izin_bakiye.html" %}
+
+<div class="grid g-main" style="margin-top:16px">
+  <div class="card">
+    <h2>İzin geçmişi</h2>
+    <div class="tw" style="border:0"><table class="t">
+      <thead><tr><th>Tarih</th><th>Tür</th><th class="n">Gün</th><th>Durum</th><th></th></tr></thead>
+      <tbody>{% for i in izinler %}<tr>
+        <td class="nw">{{ i.baslangic|tarih }}{% if i.bitis and i.bitis != i.baslangic %} – {{ i.bitis|tarih }}{% endif %}
+          {% if i.baslangic < p.ise_giris %}<div class="small">İşe giriş öncesi, hesaba katılmaz</div>{% endif %}</td>
+        <td>{{ IZIN_TURLERI[i.tur] }}</td><td class="n">{{ i.gun|gun }}</td>
+        <td><span class="pill s-{{ i.durum }}">{{ IZIN_DURUM[i.durum] }}</span>{% if i.kaynak != 'sistem' %} <span class="tag">{{ i.kaynak }}</span>{% endif %}</td>
+        <td>{% if i.kaynak == 'sistem' %}<a href="/izin/{{ i.id }}" class="small">Aç</a>{% endif %}</td>
+      </tr>{% else %}<tr><td colspan="5" class="sub">Kayıt yok.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+  <div class="card">
+    <h2>Yeni izin talebi</h2>
+    {% set form_personel = none %}{% include "_izin_talep_form.html" %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

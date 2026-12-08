@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}{{ p.ad_soyad }}{% endblock %}
+{% block icerik %}
+<div class="head">
+  <div><div class="small"><a href="/personel">← Personel</a></div>
+    <h1 style="margin-top:6px">{{ p.ad_soyad }}{% if not p.aktif %} <span class="tag">ayrıldı</span>{% endif %}</h1>
+    <p>{{ p.gorev or 'Görev belirtilmemiş' }}{% if p.birim %} · {{ p.birim }}{% endif %} · Birim sorumlusu: {{ p.sorumlu_ad or '—' }}</p></div>
+  <div class="actions"><a class="btn" href="/personel/{{ p.id }}/duzenle">Düzenle</a></div>
+</div>
+{% include "_izin_bakiye.html" %}
+
+<div class="grid g-main" style="margin-top:16px">
+  <div class="stack">
+    <div class="card"><h2>İzin arşivi</h2>
+      <div class="tw" style="border:0"><table class="t">
+        <thead><tr><th>Tarih</th><th>Tür</th><th class="n">Gün</th><th>Durum</th><th>Kaynak</th><th></th></tr></thead>
+        <tbody>{% for i in izinler %}<tr style="{{ 'opacity:.5' if i.baslangic < p.ise_giris or i.durum in ['iptal','reddedildi'] }}">
+          <td class="nw">{{ i.baslangic|tarih }}{% if i.bitis and i.bitis != i.baslangic %} – {{ i.bitis|tarih }}{% endif %}</td>
+          <td>{{ IZIN_TURLERI[i.tur] }}</td><td class="n">{{ i.gun|gun }}</td>
+          <td><span class="pill s-{{ i.durum }}">{{ IZIN_DURUM[i.durum] }}</span></td>
+          <td class="small">{{ i.kaynak }}{% if i.baslangic < p.ise_giris %} · işe giriş öncesi, sayılmaz{% endif %}</td>
+          <td><a class="small" href="/izin/{{ i.id }}">Aç</a></td>
+        </tr>{% else %}<tr><td colspan="6" class="sub">İzin kaydı yok.</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </div>
+  </div>
+  <div class="stack">
+    <div class="card"><h2>Bilgiler</h2>
+      <dl class="kv">
+        <dt>TC kimlik no</dt><dd>{{ p.tc_no or '—' }}</dd>
+        <dt>İşe giriş</dt><dd>{{ p.ise_giris|tarih }} ({{ o.kidem }} yıl)</dd>
+        <dt>Doğum tarihi</dt><dd>{{ p.dogum_tarihi|tarih or '—' }}{% if o.yas %} ({{ o.yas }} yaş){% endif %}</dd>
+        <dt>Telefon</dt><dd>{{ p.telefon or '—' }}</dd>
+        <dt>E-posta</dt><dd>{{ p.eposta or '—' }}</dd>
+        <dt>Portal hesabı</dt><dd>{{ hesap.kullanici_adi if hesap else 'Yok' }}</dd>
+        {% if p.izin_duzeltme %}<dt>Devir / düzeltme</dt><dd>{{ p.izin_duzeltme|gun }} gün</dd>{% endif %}
+        {% if p.notlar %}<dt>Notlar</dt><dd>{{ p.notlar }}</dd>{% endif %}
+      </dl></div>
+
+    <div class="card"><h2>Kalan hakkın yıllara dağılımı</h2>
+      <table class="t"><thead><tr><th>Yıl</th><th>Hak ediş</th><th class="n">Kalan</th></tr></thead>
+        <tbody>{% for r in dagilim %}<tr><td>{{ r.yil }}</td><td class="small">{{ r.hak_tarihi|tarih }}</td><td class="n">{{ r.sure|gun }}</td></tr>
+        {% else %}<tr><td colspan="3" class="sub">Kullanılmamış hak yok.</td></tr>{% endfor %}</tbody></table>
+      <details style="margin-top:10px"><summary class="small">Tüm hak ediş yılları ({{ yillar|length }})</summary>
+        <table class="t"><tbody>{% for k, t, g in yillar %}<tr><td>{{ k }}. yıl</td><td>{{ t|tarih }}</td><td class="n">{{ g }} gün</td></tr>{% endfor %}</tbody></table>
+      </details>
+    </div>
+
+    <div class="card"><h2>Bu personel adına talep oluştur</h2>
+      {% set form_personel = p.id %}{% include "_izin_talep_form.html" %}</div>
+
+    <div class="card"><h2>Geçmiş / kâğıt izni işle</h2>
+      <p class="small" style="margin-top:-6px">Önceden ıslak imzayla onaylanmış izni doğrudan onaylı olarak kaydeder.</p>
+      <form method="post" action="/personel/{{ p.id }}/izin-ekle" class="form-grid" style="grid-template-columns:1fr 1fr">
+        <label class="f">Tür<select name="tur">{% for k, v in IZIN_TURLERI.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+        <label class="f">Gün (boşsa hesaplanır)<input type="text" name="gun" inputmode="decimal"></label>
+        <label class="f">Başlangıç<input type="date" name="baslangic" required></label>
+        <label class="f">Bitiş<input type="date" name="bitis"></label>
+        <label class="f w2" style="grid-column:span 2">Açıklama<input type="text" name="neden"></label>
+        <div><button class="btn">Onaylı olarak işle</button></div>
+      </form></div>
+  </div>
+</div>
+{% endblock %}

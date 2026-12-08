@@ -1,0 +1,7 @@
+<div class="balance">
+  <div class="card kpi"><div class="l">Kalan yıllık izin</div><div class="v big">{{ o.kalan|gun }} <span class="small">gün</span></div>
+    <div class="s">{% if o.bekleyen %}{{ o.bekleyen|gun }} gün onay bekliyor · kullanılabilir {{ o.kullanilabilir|gun }}{% else %}Onay bekleyen talep yok{% endif %}</div></div>
+  <div class="card kpi"><div class="l">Toplam hak edilen</div><div class="v">{{ o.hak|gun }}</div><div class="s">{{ o.kidem }} yıllık kıdem{% if o.yas %} · {{ o.yas }} yaş{% endif %}</div></div>
+  <div class="card kpi"><div class="l">Kullanılan</div><div class="v">{{ o.kullanilan|gun }}</div><div class="s">İşe giriş: {{ p.ise_giris|tarih }}</div></div>
+  <div class="card kpi"><div class="l">Sonraki hak ediş</div><div class="v">+{{ o.sonraki_gun }}</div><div class="s">{{ o.sonraki_tarih|tarih }} · {{ o.sonraki_kalan_gun }} gün sonra</div></div>
+</div>

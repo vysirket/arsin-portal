@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ k.kullanici_adi if k.id else 'Yeni kullanıcı' }}{% endblock %}
+{% block icerik %}
+<div class="head"><div><div class="small"><a href="/kullanicilar">← Kullanıcılar</a></div>
+  <h1 style="margin-top:6px">{{ k.ad_soyad if k.id else 'Yeni kullanıcı' }}</h1></div></div>
+<form method="post" action="/kullanicilar/kaydet" class="stack">
+  <input type="hidden" name="id" value="{{ k.id or '' }}">
+  <div class="card"><h2>Hesap</h2>
+    <div class="form-grid">
+      <label class="f">Kullanıcı adı *<input type="text" name="kullanici_adi" value="{{ k.kullanici_adi or '' }}" required autocomplete="off"></label>
+      <label class="f">Ad Soyad *<input type="text" name="ad_soyad" value="{{ k.ad_soyad or '' }}" required></label>
+      <label class="f">E-posta<input type="email" name="eposta" value="{{ k.eposta or '' }}"></label>
+      <label class="f">{{ 'Yeni parola (değiştirmek için)' if k.id else 'Geçici parola *' }}<input type="text" name="parola" minlength="10" autocomplete="new-password" {{ '' if k.id else 'required' }}></label>
+      <label class="cb"><input type="checkbox" name="aktif" {{ 'checked' if k.aktif }}> Hesap aktif</label>
+    </div>
+    <p class="small">Parola en az 10 karakter. Belirlenen parola geçicidir; kullanıcı ilk girişte kendi parolasını belirler.</p></div>
+  <div class="card"><h2>Yetkiler</h2>
+    <div class="form-grid">
+      <label class="f">Yatırımcı portalı<select name="rol">{% for r, ad in ROLLER.items() %}<option value="{{ r }}" {{ 'selected' if k.rol==r }}>{{ ad }}</option>{% endfor %}</select></label>
+      <label class="f">İzin akışındaki rolü<select name="izin_rol"><option value="">— (normal personel / birim sorumlusu)</option>
+        <option value="asistan" {{ 'selected' if k.izin_rol=='asistan' }}>Yönetici asistanı</option>
+        <option value="mudur" {{ 'selected' if k.izin_rol=='mudur' }}>Müdür (son onay)</option></select></label>
+      <label class="f">Bağlı personel kaydı<select name="personel_id"><option value="">—</option>
+        {% for p in personeller %}<option value="{{ p.id }}" {{ 'selected' if k.personel_id==p.id }}>{{ p.ad_soyad }}</option>{% endfor %}</select></label>
+      <label class="cb"><input type="checkbox" name="sozlesme_yetki" {{ 'checked' if k.sozlesme_yetki }}> Sözleşme takibini görebilir ve düzenleyebilir</label>
+    </div>
+    <p class="small">Birim sorumlusu ayrıca seçilmez: Personel kartında kime birim sorumlusu olarak atandıysa, o kişinin hesabı onay ekranını görür.</p></div>
+  <div class="savebar"><button class="btn pri">Kaydet</button></div>
+</form>
+{% endblock %}

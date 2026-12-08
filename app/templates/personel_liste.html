@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Personel ve izinler{% endblock %}
+{% block icerik %}
+<div class="head">
+  <div><h1>Personel ve izinler</h1><p>{{ rows|length }} personel · yıllık izin bakiyeleri işe giriş yıl dönümlerine göre otomatik güncellenir</p></div>
+  <div class="actions">
+    <a class="btn" href="/personel{{ '' if tumu else '?tumu=1' }}">{{ 'Yalnız aktifler' if tumu else 'Ayrılanları da göster' }}</a>
+    <a class="btn" href="/personel/excel">Excel</a>
+    <a class="btn pri" href="/personel/yeni">+ Yeni personel</a>
+  </div>
+</div>
+<div class="card tw"><table class="t">
+  <thead><tr><th>Ad Soyad</th><th>Görev</th><th>İşe giriş</th><th class="n">Kıdem</th><th class="n">Hak</th><th class="n">Kullanılan</th>
+    <th class="n">Kalan</th><th>Sonraki hak ediş</th><th>Birim sorumlusu</th><th></th></tr></thead>
+  <tbody>{% for r in rows %}<tr>
+    <td><a href="/personel/{{ r.id }}"><b>{{ r.ad_soyad }}</b></a>{% if not r.aktif %} <span class="tag">ayrıldı</span>{% endif %}
+      {% if r.izinde %} <span class="pill uyari">bugün izinde</span>{% endif %}</td>
+    <td>{{ r.gorev or '' }}</td>
+    <td class="nw">{{ r.ise_giris|tarih }}</td>
+    <td class="n">{{ r.o.kidem }} yıl</td>
+    <td class="n">{{ r.o.hak|gun }}</td>
+    <td class="n">{{ r.o.kullanilan|gun }}</td>
+    <td class="n"><b style="color:{{ 'var(--bad)' if r.o.kalan < 0 else ('var(--warn)' if r.o.kalan > 60 else 'inherit') }}">{{ r.o.kalan|gun }}</b>
+      {% if r.o.bekleyen %}<div class="small">{{ r.o.bekleyen|gun }} onayda</div>{% endif %}</td>
+    <td class="nw small">{{ r.o.sonraki_tarih|tarih }} · +{{ r.o.sonraki_gun }}</td>
+    <td class="small">{{ r.sorumlu_ad or '—' }}</td>
+    <td><a class="small" href="/personel/{{ r.id }}">Aç</a></td>
+  </tr>{% else %}<tr><td colspan="10" class="sub">Personel kaydı yok. Excel'den aktarın ya da yeni personel ekleyin.</td></tr>{% endfor %}</tbody>
+</table></div>
+<p class="small" style="margin-top:10px">Hak ediş: 1–5. yıl 14 gün, 6–14. yıl 20 gün, 15. yıl ve sonrası 26 gün; hak ediş tarihinde 50 yaş ve üzeri olanlara 26 gün. Turuncu: 60 günden fazla birikmiş izin.</p>
+{% endblock %}

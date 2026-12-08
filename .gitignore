@@ -4,3 +4,6 @@
 yedekler/
 __pycache__/
 *.pyc
+veri/
+*.xlsx
+*.xls

@@ -25,6 +25,20 @@
   </div>
 </div>
 
+{% if io and (io.birim or io.asistan or io.mudur or io.izinde or (io.h and (io.h.suresi_dolan or io.h.yaklasan_bitis or io.h.geciken_odeme or io.h.yaklasan_odeme))) %}
+<div class="card" style="margin-top:16px">
+  <h2>İdari İşler</h2>
+  <div class="grid g4">
+    {% if io.birim is defined %}<a class="kpi" href="/izin/onay" style="color:inherit;text-decoration:none"><div class="l">Birim onayınızı bekleyen izin</div><div class="v">{{ io.birim }}</div></a>{% endif %}
+    {% if io.asistan is defined %}<a class="kpi" href="/izin/onay" style="color:inherit;text-decoration:none"><div class="l">Form/ön yazı hazırlanacak</div><div class="v">{{ io.asistan }}</div></a>{% endif %}
+    {% if io.mudur is defined %}<a class="kpi" href="/izin/onay" style="color:inherit;text-decoration:none"><div class="l">Müdür onayında</div><div class="v">{{ io.mudur }}</div></a>{% endif %}
+    {% if io.izinde is defined %}<div class="kpi"><div class="l">Bugün izinde</div><div class="v">{{ io.izinde|length }}</div>
+      <div class="s">{{ io.izinde|map(attribute='ad_soyad')|join(', ') }}</div></div>{% endif %}
+  </div>
+  {% if io.h %}<div style="margin-top:14px">{% set h = io.h %}{% include "_hatirlatma.html" %}</div>{% endif %}
+</div>
+{% endif %}
+
 <div class="grid g-ozet" style="margin-top:16px">
   <div class="card">
     <h2>Firma durumu</h2>

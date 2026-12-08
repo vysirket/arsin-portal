@@ -20,7 +20,26 @@ def main():
     k.add_argument("--rol", default="personel", choices=["yonetici", "personel", "salt_okuma"])
     k.add_argument("--parola")
     sub.add_parser("migrate", help="Veritabanı şemasını kurar / günceller")
+    sub.add_parser("hatirlat", help="Sözleşme bitiş/ödeme hatırlatma e-postasını gönderir (günlük cron)")
     a = ap.parse_args()
+    if a.komut == "hatirlat":
+        import re
+        from psycopg.rows import dict_row
+        from . import eposta, hatirlatma
+        with psycopg.connect(DATABASE_URL, row_factory=dict_row) as con:
+            o = hatirlatma.ozet(con)
+            r = con.execute("SELECT deger FROM ayar WHERE anahtar='hatirlatma_eposta'").fetchone()
+        alicilar = [x for x in re.split(r"[,;\s]+", (r or {}).get("deger") or "") if "@" in x]
+        metin = hatirlatma.eposta_metni(o, eposta.portal_url())
+        if not metin:
+            print("Hatırlatılacak kayıt yok.")
+        elif not alicilar:
+            print("Ayarlar sayfasında hatırlatma e-posta adresi tanımlı değil.")
+        else:
+            ok = eposta.gonder(alicilar, "Arsin OSB – sözleşme ve ödeme hatırlatması", metin)
+            print("Gönderildi." if ok else "Gönderilemedi (SMTP ayarlarını kontrol edin).")
+            print(metin)
+        return
     if a.komut == "migrate":
         import os
         with psycopg.connect(DATABASE_URL) as con:

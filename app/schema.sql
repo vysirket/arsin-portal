@@ -159,3 +159,159 @@ CREATE TABLE IF NOT EXISTS firma_yillik (
     guncelleyen         text,
     PRIMARY KEY (firma_id, yil)
 );
+
+-- ============================================================
+-- v3: İdari İşler — personel izinleri ve sözleşme takibi (Aralık 2026)
+-- ============================================================
+ALTER TABLE kullanici DROP CONSTRAINT IF EXISTS kullanici_rol_check;
+ALTER TABLE kullanici ADD CONSTRAINT kullanici_rol_check CHECK (rol IN ('yonetici','personel','salt_okuma','calisan'));
+ALTER TABLE kullanici ADD COLUMN IF NOT EXISTS eposta text;
+ALTER TABLE kullanici ADD COLUMN IF NOT EXISTS izin_rol text CHECK (izin_rol IN ('asistan','mudur'));
+ALTER TABLE kullanici ADD COLUMN IF NOT EXISTS sozlesme_yetki boolean NOT NULL DEFAULT false;
+ALTER TABLE kullanici ADD COLUMN IF NOT EXISTS parola_degistir boolean NOT NULL DEFAULT false;
+
+CREATE TABLE IF NOT EXISTS personel (
+    id                  serial PRIMARY KEY,
+    ad_soyad            text NOT NULL,
+    tc_no               text,
+    gorev               text,
+    birim               text,
+    ise_giris           date NOT NULL,
+    dogum_tarihi        date,
+    birim_sorumlusu_id  integer REFERENCES personel(id) ON DELETE SET NULL,
+    telefon             text,
+    eposta              text,
+    adres               text,
+    izin_duzeltme       numeric(6,1) NOT NULL DEFAULT 0,   -- elle devir/düzeltme (+/- gün)
+    aktif               boolean NOT NULL DEFAULT true,
+    ayrilis_tarihi      date,
+    notlar              text,
+    olusturma           timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE kullanici ADD COLUMN IF NOT EXISTS personel_id integer REFERENCES personel(id) ON DELETE SET NULL;
+
+CREATE TABLE IF NOT EXISTS tatil (
+    tarih   date PRIMARY KEY,
+    ad      text NOT NULL,
+    yarim   boolean NOT NULL DEFAULT false     -- arife: öğleden sonra tatil
+);
+
+CREATE TABLE IF NOT EXISTS izin (
+    id               serial PRIMARY KEY,
+    personel_id      integer NOT NULL REFERENCES personel(id) ON DELETE CASCADE,
+    tur              text NOT NULL DEFAULT 'yillik' CHECK (tur IN ('yillik','mazeret','ucretsiz','raporlu','diger')),
+    baslangic        date NOT NULL,
+    bitis            date,
+    gun              numeric(5,1) NOT NULL DEFAULT 0,
+    cikis_saati      text,
+    donus_saati      text,
+    neden            text,                    -- mazeret nedeni / açıklama
+    izin_adresi      text,
+    izin_telefonu    text,
+    durum            text NOT NULL DEFAULT 'birim' CHECK (durum IN ('birim','asistan','mudur','onaylandi','reddedildi','iptal')),
+    kaynak           text NOT NULL DEFAULT 'sistem',  -- 'sistem' | 'Excel aktarımı' | 'elle giriş'
+    talep_eden       text,
+    talep_zamani     timestamptz NOT NULL DEFAULT now(),
+    birim_onaylayan  text,
+    birim_zamani     timestamptz,
+    hazirlayan       text,
+    hazirlama_zamani timestamptz,
+    mudur_onaylayan  text,
+    mudur_zamani     timestamptz,
+    red_nedeni       text,
+    evrak_sayi       text
+);
+CREATE INDEX IF NOT EXISTS izin_personel_idx ON izin (personel_id, baslangic);
+
+CREATE TABLE IF NOT EXISTS izin_hareket (
+    id        serial PRIMARY KEY,
+    izin_id   integer NOT NULL REFERENCES izin(id) ON DELETE CASCADE,
+    zaman     timestamptz NOT NULL DEFAULT now(),
+    kullanici text NOT NULL,
+    islem     text NOT NULL,
+    not_      text
+);
+
+CREATE TABLE IF NOT EXISTS sozlesme (
+    id                serial PRIMARY KEY,
+    taraf_turu        text NOT NULL DEFAULT 'tedarikci' CHECK (taraf_turu IN ('firma','tedarikci','kurum')),
+    firma_id          integer REFERENCES firma(id) ON DELETE SET NULL,
+    karsi_taraf       text NOT NULL,
+    hizmet_turu       text,
+    konu              text,
+    sozlesme_no       text,
+    baslangic         date,
+    bitis             date,
+    otomatik_yenileme boolean NOT NULL DEFAULT false,
+    bedel             numeric(16,2),
+    para_birimi       text NOT NULL DEFAULT 'TL',
+    kdv_dahil         boolean NOT NULL DEFAULT false,
+    odeme_yonu        text NOT NULL DEFAULT 'odeme' CHECK (odeme_yonu IN ('odeme','tahsilat')),
+    odeme_periyodu    text NOT NULL DEFAULT 'aylik' CHECK (odeme_periyodu IN ('tek','aylik','3aylik','6aylik','yillik','diger')),
+    odeme_tutari      numeric(16,2),
+    odeme_gunu        integer CHECK (odeme_gunu BETWEEN 1 AND 31),
+    teminat_tutari    numeric(16,2),
+    teminat_iade      boolean NOT NULL DEFAULT false,
+    sorumlu           text,
+    hatirlatma_gun    integer NOT NULL DEFAULT 30,
+    durum             text NOT NULL DEFAULT 'aktif' CHECK (durum IN ('aktif','feshedildi','tamamlandi')),
+    notlar            text,
+    olusturma         timestamptz NOT NULL DEFAULT now(),
+    guncelleyen       text
+);
+
+CREATE TABLE IF NOT EXISTS sozlesme_odeme (
+    id            serial PRIMARY KEY,
+    sozlesme_id   integer NOT NULL REFERENCES sozlesme(id) ON DELETE CASCADE,
+    vade          date NOT NULL,
+    tutar         numeric(16,2),
+    odendi        boolean NOT NULL DEFAULT false,
+    odeme_tarihi  date,
+    aciklama      text
+);
+CREATE INDEX IF NOT EXISTS sozlesme_odeme_vade_idx ON sozlesme_odeme (vade) WHERE NOT odendi;
+
+CREATE TABLE IF NOT EXISTS belge (
+    id          serial PRIMARY KEY,
+    tablo       text NOT NULL CHECK (tablo IN ('izin','sozlesme')),
+    kayit_id    integer NOT NULL,
+    dosya_adi   text NOT NULL,
+    yol         text NOT NULL,
+    boyut       integer,
+    aciklama    text,
+    yukleyen    text,
+    yukleme     timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS belge_kayit_idx ON belge (tablo, kayit_id);
+
+CREATE TABLE IF NOT EXISTS ayar (
+    anahtar text PRIMARY KEY,
+    deger   text
+);
+
+INSERT INTO tatil (tarih, ad, yarim) VALUES
+ ('2025-01-01','Yılbaşı',false),('2025-03-29','Ramazan Bayramı arifesi',true),('2025-03-30','Ramazan Bayramı',false),('2025-03-31','Ramazan Bayramı',false),('2025-04-01','Ramazan Bayramı',false),
+ ('2025-04-23','Ulusal Egemenlik ve Çocuk Bayramı',false),('2025-05-01','Emek ve Dayanışma Günü',false),('2025-05-19','Atatürk''ü Anma, Gençlik ve Spor Bayramı',false),
+ ('2025-06-05','Kurban Bayramı arifesi',true),('2025-06-06','Kurban Bayramı',false),('2025-06-07','Kurban Bayramı',false),('2025-06-08','Kurban Bayramı',false),('2025-06-09','Kurban Bayramı',false),
+ ('2025-07-15','Demokrasi ve Milli Birlik Günü',false),('2025-08-30','Zafer Bayramı',false),('2025-10-28','Cumhuriyet Bayramı arifesi',true),('2025-10-29','Cumhuriyet Bayramı',false),
+ ('2026-01-01','Yılbaşı',false),('2026-03-19','Ramazan Bayramı arifesi',true),('2026-03-20','Ramazan Bayramı',false),('2026-03-21','Ramazan Bayramı',false),('2026-03-22','Ramazan Bayramı',false),
+ ('2026-04-23','Ulusal Egemenlik ve Çocuk Bayramı',false),('2026-05-01','Emek ve Dayanışma Günü',false),('2026-05-19','Atatürk''ü Anma, Gençlik ve Spor Bayramı',false),
+ ('2026-05-26','Kurban Bayramı arifesi',true),('2026-05-27','Kurban Bayramı',false),('2026-05-28','Kurban Bayramı',false),('2026-05-29','Kurban Bayramı',false),('2026-05-30','Kurban Bayramı',false),
+ ('2026-07-15','Demokrasi ve Milli Birlik Günü',false),('2026-08-30','Zafer Bayramı',false),('2026-10-28','Cumhuriyet Bayramı arifesi',true),('2026-10-29','Cumhuriyet Bayramı',false),
+ ('2027-01-01','Yılbaşı',false),('2027-03-08','Ramazan Bayramı arifesi',true),('2027-03-09','Ramazan Bayramı',false),('2027-03-10','Ramazan Bayramı',false),('2027-03-11','Ramazan Bayramı',false),
+ ('2027-04-23','Ulusal Egemenlik ve Çocuk Bayramı',false),('2027-05-01','Emek ve Dayanışma Günü',false),('2027-05-15','Kurban Bayramı arifesi',true),('2027-05-16','Kurban Bayramı',false),
+ ('2027-05-17','Kurban Bayramı',false),('2027-05-18','Kurban Bayramı',false),('2027-05-19','Kurban Bayramı / Atatürk''ü Anma, Gençlik ve Spor Bayramı',false),
+ ('2027-07-15','Demokrasi ve Milli Birlik Günü',false),('2027-08-30','Zafer Bayramı',false),('2027-10-28','Cumhuriyet Bayramı arifesi',true),('2027-10-29','Cumhuriyet Bayramı',false)
+ON CONFLICT (tarih) DO NOTHING;
+
+INSERT INTO ayar (anahtar, deger) VALUES
+ ('kurum_adi', 'TRABZON ARSİN ORGANİZE SANAYİ BÖLGESİ'),
+ ('mudur_unvan', 'Bölge Müdürü'),
+ ('mudur_adi', ''),
+ ('hatirlatma_eposta', ''),
+ ('on_yazi', 'Bölge Müdürlüğümüzde {gorev} olarak görev yapan {ad_soyad}, {bas} – {bit} tarihleri arasında {gun} iş günü yıllık ücretli izin kullanmak istemektedir.
+
+Personelin {bugun} tarihi itibarıyla {kalan_once} gün yıllık izin hakkı bulunmakta olup talep edilen izin kullanıldığında {kalan_sonra} gün izin hakkı kalacaktır. Birim sorumlusu talebi uygun görmüştür.
+
+İlgili yıllık izin talep formu ekte sunulmuştur. Bilgilerinize ve gereğini arz ederim.')
+ON CONFLICT (anahtar) DO NOTHING;

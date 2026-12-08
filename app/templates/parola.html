@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Parola{% endblock %}
+{% block icerik %}
+<div class="head"><div><h1>Parola değiştir</h1>
+  {% if u and u.parola_degistir %}<p>Devam etmeden önce kendi parolanızı belirleyin.</p>{% endif %}</div></div>
+<div class="card" style="max-width:460px">
+  <form method="post" action="/parola" class="stack">
+    {% if not (u and u.parola_degistir) %}<label class="f">Mevcut parola<input type="password" name="eski" required autocomplete="current-password"></label>{% endif %}
+    <label class="f">Yeni parola (en az 10 karakter)<input type="password" name="yeni" minlength="10" required autocomplete="new-password"></label>
+    <label class="f">Yeni parola (tekrar)<input type="password" name="yeni2" minlength="10" required autocomplete="new-password"></label>
+    <div><button class="btn pri">Kaydet</button></div>
+  </form>
+</div>
+{% endblock %}

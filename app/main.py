@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import io
 import os
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from urllib.parse import urlencode
 
@@ -79,6 +79,7 @@ def tr_kisa(v):
 
 
 tpl.env.filters["kisa"] = tr_kisa
+tpl.env.filters["zaman"] = lambda v: v.strftime("%d.%m.%Y %H:%M") if isinstance(v, datetime) else tr_tarih(v)
 tpl.env.filters["zip_"] = lambda a, b: list(zip(a, [float(x) if x is not None else None for x in b]))
 tpl.env.globals["guzel_adim"] = guzel_adim
 tpl.env.filters["sayi"] = tr_sayi
@@ -95,16 +96,56 @@ def kullanici(request: Request):
     return request.session.get("kullanici")
 
 
+def yetkiler(u: dict | None) -> dict:
+    """Kullanıcının menü ve işlem yetkileri."""
+    if not u:
+        return {}
+    adm = u["rol"] == "yonetici"
+    pid = u.get("personel_id")
+    sorumlu = bool(pid and q1("SELECT 1 AS x FROM personel WHERE birim_sorumlusu_id=%s AND aktif LIMIT 1", (pid,)))
+    asistan = adm or u.get("izin_rol") in ("asistan", "mudur")
+    return {
+        "yonetici": adm,
+        "portal": u["rol"] != "calisan",
+        "portal_yaz": u["rol"] in ("yonetici", "personel"),
+        "izinlerim": bool(pid),
+        "birim_onay": sorumlu,
+        "asistan": asistan,
+        "mudur": adm or u.get("izin_rol") == "mudur",
+        "izin_onay": sorumlu or asistan,
+        "personel": asistan,
+        "sozlesme": adm or bool(u.get("sozlesme_yetki")),
+    }
+
+
 def sayfa(request: Request, ad: str, **ctx):
     ctx.setdefault("aktif", ad.split("/")[0].replace(".html", ""))
-    return tpl.TemplateResponse(request, ad, {"kullanici": kullanici(request), **ctx})
+    return tpl.TemplateResponse(request, ad, {"kullanici": kullanici(request), "yetki": getattr(request.state, "yetki", {}),
+                                              "u": getattr(request.state, "u", None), **ctx})
+
+
+PORTAL_YOLLARI = ("/firmalar", "/parseller", "/rehber", "/raporlar", "/etiketler", "/istatistik", "/egitimler", "/veri-kontrol")
 
 
 @app.middleware("http")
 async def giris_kontrol(request: Request, call_next):
     yol = request.url.path
-    if not (yol.startswith("/static") or yol in ("/giris", "/saglik")) and "kullanici" not in request.session:
+    if yol.startswith("/static") or yol in ("/giris", "/saglik"):
+        return await call_next(request)
+    oturum = request.session.get("kullanici")
+    u = q1("SELECT * FROM kullanici WHERE kullanici_adi=%s AND aktif", (oturum["kullanici_adi"],)) if oturum else None
+    if not u:
+        request.session.clear()
         return RedirectResponse("/giris", 303)
+    request.state.u = u
+    request.state.yetki = y = yetkiler(u)
+    if u["parola_degistir"] and yol not in ("/parola", "/cikis"):
+        return RedirectResponse("/parola", 303)
+    portal_yolu = yol == "/" or yol.startswith(PORTAL_YOLLARI)
+    if portal_yolu and not y["portal"]:
+        return RedirectResponse("/izinlerim" if y["izinlerim"] else "/parola", 303)
+    if portal_yolu and request.method == "POST" and not y["portal_yaz"]:
+        return HTMLResponse("Bu işlem için yetkiniz yok (salt okunur kullanıcı).", status_code=403)
     return await call_next(request)
 
 
@@ -131,7 +172,33 @@ def giris(request: Request, kullanici_adi: str = Form(...), parola: str = Form(.
     if not u or not bcrypt.checkpw(parola.encode(), u["parola_hash"].encode()):
         return tpl.TemplateResponse(request, "giris.html", {"hata": "Kullanıcı adı veya parola hatalı."}, status_code=401)
     request.session["kullanici"] = {"ad": u["ad_soyad"], "kullanici_adi": u["kullanici_adi"], "rol": u["rol"]}
-    return RedirectResponse("/", 303)
+    if u["parola_degistir"]:
+        return RedirectResponse("/parola", 303)
+    return RedirectResponse("/" if u["rol"] != "calisan" else "/izinlerim", 303)
+
+
+@app.get("/parola", response_class=HTMLResponse)
+def parola_form(request: Request):
+    return sayfa(request, "parola.html", hata=None, tamam=None, aktif="parola")
+
+
+@app.post("/parola")
+def parola_degistir(request: Request, eski: str = Form(""), yeni: str = Form(...), yeni2: str = Form(...)):
+    u = request.state.u
+    hata = None
+    if not u["parola_degistir"] and not bcrypt.checkpw(eski.encode(), u["parola_hash"].encode()):
+        hata = "Mevcut parola hatalı."
+    elif len(yeni) < 10:
+        hata = "Yeni parola en az 10 karakter olmalı."
+    elif yeni != yeni2:
+        hata = "Yeni parolalar aynı değil."
+    if hata:
+        return sayfa(request, "parola.html", hata=hata, tamam=None, aktif="parola")
+    with pool.connection() as con:
+        con.execute("UPDATE kullanici SET parola_hash=%s, parola_degistir=false WHERE id=%s",
+                    (bcrypt.hashpw(yeni.encode(), bcrypt.gensalt()).decode(), u["id"]))
+    request.state.u = {**u, "parola_degistir": False}
+    return sayfa(request, "parola.html", hata=None, tamam="Parolanız değiştirildi.", aktif="parola")
 
 
 @app.get("/cikis")
@@ -163,7 +230,8 @@ def ozet(request: Request):
                          count(*) FILTER (WHERE son_guncelleme IS NULL OR son_guncelleme < now() - interval '2 years') eski
                   FROM firma""")
     son = q("SELECT id, unvan, guncelleme, guncelleyen FROM firma ORDER BY guncelleme DESC LIMIT 6")
-    return sayfa(request, "ozet.html", k=k, p=p, durumlar=durumlar, sektorler=sektorler, eksik=eksik, son=son)
+    io_ = idari.idari_ozet(request.state.yetki, request.state.u)
+    return sayfa(request, "ozet.html", k=k, p=p, durumlar=durumlar, sektorler=sektorler, eksik=eksik, son=son, io=io_)
 
 
 # ---------- firmalar ----------
@@ -772,3 +840,9 @@ def egitim_sil(request: Request, eid: int):
     with pool.connection() as con:
         con.execute("DELETE FROM egitim WHERE id=%s", (eid,))
     return RedirectResponse("/egitimler", 303)
+
+
+# ---------- İdari İşler (izin, sözleşme, kullanıcı yönetimi) ----------
+from . import idari  # noqa: E402  (main içindeki yardımcıları kullanır)
+
+app.include_router(idari.router)

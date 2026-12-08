@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Sözleşmeyi düzenle' if s.id else 'Yeni sözleşme' }}{% endblock %}
+{% macro inp(ad, etiket, tip='text', cls='', ph='') %}<label class="f {{ cls }}">{{ etiket }}<input type="{{ tip }}" name="{{ ad }}" value="{{ s[ad] if s.get(ad) is not none else '' }}" placeholder="{{ ph }}"></label>{% endmacro %}
+{% macro para(ad, etiket) %}<label class="f">{{ etiket }}<input type="text" inputmode="decimal" name="{{ ad }}" value="{{ s[ad]|sayi(2) if s.get(ad) is not none else '' }}"></label>{% endmacro %}
+{% block icerik %}
+<div class="head"><div><div class="small"><a href="{{ '/sozlesmeler/%s'|format(s.id) if s.id else '/sozlesmeler' }}">← Geri</a></div>
+  <h1 style="margin-top:6px">{{ s.karsi_taraf if s.id else 'Yeni sözleşme' }}</h1></div></div>
+<form method="post" action="/sozlesmeler/kaydet" class="stack">
+  <input type="hidden" name="id" value="{{ s.id or '' }}">
+  <div class="card"><h2>Taraf ve hizmet</h2>
+    <div class="form-grid">
+      <label class="f">Tür<select name="taraf_turu" id="taraf">{% for k, v in TARAF_TURU.items() %}<option value="{{ k }}" {{ 'selected' if s.taraf_turu==k }}>{{ v }}</option>{% endfor %}</select></label>
+      <label class="f w2" id="firma-sec">OSB firması<select name="firma_id"><option value="">—</option>
+        {% for f in firmalar %}<option value="{{ f.id }}" {{ 'selected' if s.firma_id==f.id }}>{{ f.unvan }}</option>{% endfor %}</select></label>
+      <label class="f w2">Kurum / firma adı *<input type="text" name="karsi_taraf" value="{{ s.karsi_taraf or '' }}" placeholder="OSB firması seçildiyse boş bırakılabilir"></label>
+      {{ inp('hizmet_turu', 'Hizmet türü', ph='ör. Güvenlik, temizlik, bakım, sigorta') }}
+      {{ inp('sozlesme_no', 'Sözleşme no') }}
+      <label class="f w2">Konu<input type="text" name="konu" value="{{ s.konu or '' }}"></label>
+    </div></div>
+  <div class="card"><h2>Süre</h2>
+    <div class="form-grid">
+      {{ inp('baslangic', 'Başlangıç tarihi', 'date') }}
+      {{ inp('bitis', 'Bitiş tarihi', 'date') }}
+      <label class="f">Bitişten kaç gün önce hatırlat<input type="number" min="0" max="365" name="hatirlatma_gun" value="{{ s.hatirlatma_gun or 30 }}"></label>
+      <label class="cb"><input type="checkbox" name="otomatik_yenileme" {{ 'checked' if s.otomatik_yenileme }}> Otomatik yenilenir</label>
+    </div></div>
+  <div class="card"><h2>Bedel ve ödeme</h2>
+    <div class="form-grid">
+      {{ para('bedel', 'Sözleşme bedeli') }}
+      <label class="f">Para birimi<select name="para_birimi">{% for p in ['TL','USD','EUR'] %}<option {{ 'selected' if s.para_birimi==p }}>{{ p }}</option>{% endfor %}</select></label>
+      <label class="cb"><input type="checkbox" name="kdv_dahil" {{ 'checked' if s.kdv_dahil }}> Tutarlar KDV dahil</label>
+      <label class="f">Ödeme periyodu<select name="odeme_periyodu">{% for k, v in PERIYOT.items() %}<option value="{{ k }}" {{ 'selected' if s.odeme_periyodu==k }}>{{ v }}</option>{% endfor %}</select></label>
+      {{ para('odeme_tutari', 'Dönem ödeme tutarı') }}
+      <label class="f">Ödeme günü (ayın)<input type="number" min="1" max="31" name="odeme_gunu" value="{{ s.odeme_gunu or '' }}" placeholder="başlangıç günü"></label>
+      <label class="f">Yön<select name="odeme_yonu"><option value="odeme" {{ 'selected' if s.odeme_yonu=='odeme' }}>OSB öder (gider)</option>
+        <option value="tahsilat" {{ 'selected' if s.odeme_yonu=='tahsilat' }}>OSB tahsil eder (gelir)</option></select></label>
+      {{ para('teminat_tutari', 'Teminat tutarı') }}
+      <label class="cb"><input type="checkbox" name="teminat_iade" {{ 'checked' if s.teminat_iade }}> Teminat iade edildi</label>
+    </div>
+    {% if not s.id %}<p class="small">Başlangıç tarihi ve dönem tutarı girilirse ödeme planı otomatik oluşturulur; sonradan düzenleyebilirsiniz.</p>
+    <label class="cb"><input type="checkbox" name="gecmis_odendi" checked> Bugünden önceki taksitleri ödenmiş say (devam eden sözleşmeyi sisteme girerken)</label>{% endif %}
+  </div>
+  <div class="card"><h2>Takip</h2>
+    <div class="form-grid">
+      {{ inp('sorumlu', 'Sorumlu kişi') }}
+      <label class="f">Durum<select name="durum">{% for k, v in [('aktif','Aktif'),('tamamlandi','Tamamlandı'),('feshedildi','Feshedildi')] %}<option value="{{ k }}" {{ 'selected' if s.durum==k }}>{{ v }}</option>{% endfor %}</select></label>
+      <label class="f" style="grid-column:span 3">Notlar<textarea name="notlar">{{ s.notlar or '' }}</textarea></label>
+    </div></div>
+  <div class="savebar"><button class="btn pri">Kaydet</button></div>
+</form>
+<script>
+const t=document.getElementById('taraf'), fs=document.getElementById('firma-sec');
+const g=()=>fs.style.display = t.value==='firma' ? '' : 'none'; t.addEventListener('change', g); g();
+</script>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Kullanıcılar{% endblock %}
+{% block icerik %}
+<div class="head"><div><h1>Kullanıcılar</h1><p>Portal erişimi, izin akışındaki roller ve sözleşme yetkisi</p></div>
+  <div class="actions"><a class="btn pri" href="/kullanicilar/yeni">+ Yeni kullanıcı</a></div></div>
+<div class="card tw"><table class="t">
+  <thead><tr><th>Kullanıcı</th><th>Ad Soyad</th><th>Portal rolü</th><th>İzin rolü</th><th>Sözleşme</th><th>Personel kaydı</th><th>E-posta</th><th></th></tr></thead>
+  <tbody>{% for k in rows %}<tr style="{{ 'opacity:.5' if not k.aktif }}">
+    <td><b>{{ k.kullanici_adi }}</b>{% if not k.aktif %} <span class="tag">pasif</span>{% endif %}{% if k.parola_degistir %} <span class="tag">parola değişecek</span>{% endif %}</td>
+    <td>{{ k.ad_soyad }}</td><td class="small">{{ ROLLER[k.rol] }}</td>
+    <td>{{ {'asistan':'Yönetici asistanı','mudur':'Müdür'}.get(k.izin_rol, '—') }}</td>
+    <td>{{ '✓' if k.sozlesme_yetki or k.rol=='yonetici' else '' }}</td>
+    <td class="small">{{ k.personel_ad or '—' }}</td><td class="small">{{ k.eposta or '' }}</td>
+    <td><a class="small" href="/kullanicilar/{{ k.id }}">Düzenle</a></td>
+  </tr>{% endfor %}</tbody></table></div>
+{% if hesapsiz %}
+<div class="card" style="margin-top:16px"><h2>Hesabı olmayan personel ({{ hesapsiz|length }})</h2>
+  <p class="small">{{ hesapsiz|map(attribute='ad_soyad')|join(', ') }}</p>
+  <form method="post" action="/kullanicilar/personelden" onsubmit="return confirm('{{ hesapsiz|length }} personele geçici parolalı hesap açılsın mı?')">
+    <button class="btn pri">Hepsine hesap aç</button>
+    <span class="small">Rol: yalnız kendi izinleri. İlk girişte parola değiştirmeleri istenir.</span></form>
+</div>{% endif %}
+<div class="card" style="margin-top:16px"><h2>Roller</h2>
+  <dl class="kv">
+    <dt>Personel</dt><dd>Her personel kendi izin bakiyesini görür ve talep oluşturur (personel kaydına bağlı hesap).</dd>
+    <dt>Birim sorumlusu</dt><dd>Personel kartında birim sorumlusu olarak seçilen kişi; ekibinin taleplerini "Uygundur / Uygun değildir" olarak işaretler.</dd>
+    <dt>Yönetici asistanı</dt><dd>Onaylanan talebin formunu ve ön yazısını hazırlar, müdüre sunar, imzalı belgeyi yükler; personel ve tatil listesini yönetir.</dd>
+    <dt>Müdür</dt><dd>Son onayı verir ya da reddeder (sistemden veya ıslak imzalı belgeyle).</dd>
+  </dl></div>
+{% endblock %}

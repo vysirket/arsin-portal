@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Hesaplar oluşturuldu{% endblock %}
+{% block icerik %}
+<div class="head"><div><h1>{{ olusan|length }} hesap oluşturuldu</h1>
+  <p>Geçici parolalar <b>yalnızca bu ekranda bir kez</b> gösterilir. Yazdırıp kişilere elden verin; ilk girişte parolalarını değiştirmeleri istenir.</p></div>
+  <div class="actions"><button class="btn" onclick="window.print()">Yazdır</button><a class="btn pri" href="/kullanicilar">Kullanıcılar</a></div></div>
+<div class="card tw"><table class="t">
+  <thead><tr><th>Ad Soyad</th><th>Kullanıcı adı</th><th>Geçici parola</th></tr></thead>
+  <tbody>{% for o in olusan %}<tr><td>{{ o.ad_soyad }}</td><td><code>{{ o.kullanici_adi }}</code></td><td><code>{{ o.parola }}</code></td></tr>
+  {% else %}<tr><td colspan="3" class="sub">Hesabı olmayan aktif personel kalmadı.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

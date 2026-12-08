@@ -199,3 +199,36 @@ svg.chart .bar:hover .fill { fill: var(--accent); }
   .t a { color: inherit; }
   @page { size: A4 landscape; margin: 12mm; }
 }
+
+/* v3: menü grupları ve İdari İşler */
+.side { overflow-y: auto; }
+.nav-grup { margin-bottom: 6px; }
+.nav-grup > summary { list-style: none; cursor: pointer; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  color: #a9c9c1; padding: 10px 10px 6px; display: flex; justify-content: space-between; align-items: center; user-select: none; }
+.nav-grup > summary::-webkit-details-marker { display: none; }
+.nav-grup > summary::after { content: "▾"; font-size: 12px; transition: transform .15s; }
+.nav-grup:not([open]) > summary::after { transform: rotate(-90deg); }
+.nav-grup > summary:hover { color: #fff; }
+.nav a span { flex: 1; }
+.pill.s-birim, .pill.s-asistan, .pill.s-mudur { background: var(--warn-soft); color: var(--warn); }
+.pill.s-onaylandi, .pill.iyi { background: var(--ok-soft); color: var(--ok); }
+.pill.s-reddedildi, .pill.kotu { background: var(--bad-soft); color: var(--bad); }
+.pill.s-iptal, .pill.kapali { background: #eceeea; color: var(--muted); }
+.pill.uyari { background: var(--warn-soft); color: var(--warn); }
+.balance { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; }
+.balance .kpi .v.big { font-size: 34px; }
+.steps { display: flex; gap: 8px; margin: 4px 0 16px; flex-wrap: wrap; }
+.steps .st { flex: 1; min-width: 120px; padding: 10px 12px; border-top: 3px solid #dfe3de; font-size: 12.5px; color: var(--muted); }
+.steps .st.done { border-color: var(--accent-2); color: var(--ink); }
+.steps .st.now { border-color: var(--warn); color: var(--ink); font-weight: 600; }
+.steps .st.bad { border-color: var(--bad); color: var(--bad); font-weight: 600; }
+.steps .st b { display: block; font-size: 13px; }
+.timeline { border-left: 2px solid var(--line); margin-left: 6px; padding-left: 14px; }
+.timeline div { position: relative; padding: 4px 0 10px; font-size: 13px; }
+.timeline div::before { content: ""; position: absolute; left: -20px; top: 9px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent-2); }
+.inline-form { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.alert-box { border-left: 4px solid var(--warn); }
+.alert-box.bad { border-left-color: var(--bad); }
+.muted { color: var(--muted); }
+.tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 4px; background: #eceeea; color: var(--muted); }
+@media (max-width: 800px) { .balance { grid-template-columns: repeat(2, minmax(0,1fr)); } }

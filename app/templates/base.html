@@ -3,27 +3,75 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}Arsin OSB{% endblock %} · Yatırımcı Portalı</title>
+<title>{% block title %}Arsin OSB{% endblock %} · Arsin OSB Portalı</title>
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
+{% set ICON = {
+  'ozet': '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+  'firmalar': '<path d="M3 21h18M5 21V8l6-4v17M11 21V10l8 3v8"/><path d="M8 11h.01M8 15h.01M15 15h.01M15 18h.01"/>',
+  'parseller': '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/>',
+  'rehber': '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  'raporlar': '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8M8 9h2"/>',
+  'etiketler': '<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><circle cx="7" cy="7" r="1.5"/>',
+  'istatistik': '<path d="M3 3v18h18"/><path d="M7 16v-5M12 16V8M17 16v-3"/>',
+  'egitimler': '<path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/>',
+  'veri_kontrol': '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+  'izinlerim': '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/>',
+  'izin_onay': '<path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="10"/>',
+  'personel': '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
+  'tatiller': '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><circle cx="12" cy="16" r="2"/>',
+  'sozlesmeler': '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15l2 2 4-4"/>',
+  'kullanicilar': '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
+  'ayarlar': '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'
+} %}
+{% macro link(href, key, ad) -%}
+<a href="{{ href }}" class="{{ 'on' if aktif==key }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">{{ ICON[key] | safe }}</svg><span>{{ ad }}</span></a>
+{%- endmacro %}
+{% set PORTAL_SAYFALARI = ['ozet','firmalar','parseller','rehber','raporlar','etiketler','istatistik','egitimler','veri_kontrol'] %}
+{% set IDARI_SAYFALARI = ['izinlerim','izin_onay','personel','tatiller','sozlesmeler'] %}
 <div class="app">
   <aside class="side">
-    <div class="brand"><div class="logo">AOSB</div><div><b>Arsin OSB</b><span>Yatırımcı Portalı</span></div></div>
+    <div class="brand"><div class="logo">AOSB</div><div><b>Arsin OSB</b><span>Bölge Müdürlüğü</span></div></div>
     <nav class="nav">
-      <a href="/" class="{{ 'on' if aktif=='ozet' }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Özet</a>
-      <a href="/firmalar" class="{{ 'on' if aktif=='firmalar' }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V8l6-4v17M11 21V10l8 3v8"/><path d="M8 11h.01M8 15h.01M15 15h.01M15 18h.01"/></svg>Firmalar</a>
-      <a href="/parseller" class="{{ 'on' if aktif=='parseller' }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>Parseller</a>
-      <a href="/rehber" class="{{ 'on' if aktif=='rehber' }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Rehber</a>
-      <a href="/raporlar" class="{{ 'on' if aktif=='raporlar' }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8M8 9h2"/></svg>Hazır listeler</a>
-      <a href="/etiketler" class="{{ 'on' if aktif=='etiketler' }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><circle cx="7" cy="7" r="1.5"/></svg>Etiketler</a>
-      <a href="/istatistik" class="{{ 'on' if aktif=='istatistik' }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 16v-5M12 16V8M17 16v-3"/></svg>İstatistik</a>
-      <a href="/egitimler" class="{{ 'on' if aktif=='egitimler' }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>Eğitimler</a>
-      <a href="/veri-kontrol" class="{{ 'on' if aktif=='veri_kontrol' }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Veri kontrol</a>
+      {% if yetki.portal %}
+      <details class="nav-grup" {{ 'open' if aktif in PORTAL_SAYFALARI or aktif not in IDARI_SAYFALARI }}>
+        <summary>Yatırımcı Portalı</summary>
+        {{ link('/', 'ozet', 'Özet') }}
+        {{ link('/firmalar', 'firmalar', 'Firmalar') }}
+        {{ link('/parseller', 'parseller', 'Parseller') }}
+        {{ link('/rehber', 'rehber', 'Rehber') }}
+        {{ link('/raporlar', 'raporlar', 'Hazır listeler') }}
+        {{ link('/etiketler', 'etiketler', 'Etiketler') }}
+        {{ link('/istatistik', 'istatistik', 'İstatistik') }}
+        {{ link('/egitimler', 'egitimler', 'Eğitimler') }}
+        {{ link('/veri-kontrol', 'veri_kontrol', 'Veri kontrol') }}
+      </details>
+      {% endif %}
+      {% if yetki.izinlerim or yetki.izin_onay or yetki.mudur or yetki.sozlesme %}
+      <details class="nav-grup" {{ 'open' if aktif in IDARI_SAYFALARI or not yetki.portal }}>
+        <summary>İdari İşler</summary>
+        {% if yetki.izinlerim %}{{ link('/izinlerim', 'izinlerim', 'İzinlerim') }}{% endif %}
+        {% if yetki.izin_onay or yetki.mudur %}{{ link('/izin/onay', 'izin_onay', 'İzin onayları') }}{% endif %}
+        {% if yetki.personel %}{{ link('/personel', 'personel', 'Personel ve izinler') }}{{ link('/tatiller', 'tatiller', 'Resmi tatiller') }}{% endif %}
+        {% if yetki.sozlesme %}{{ link('/sozlesmeler', 'sozlesmeler', 'Sözleşme takibi') }}{% endif %}
+      </details>
+      {% endif %}
+      {% if yetki.yonetici %}
+      <details class="nav-grup" {{ 'open' if aktif in ['kullanicilar','ayarlar'] }}>
+        <summary>Yönetim</summary>
+        {{ link('/kullanicilar', 'kullanicilar', 'Kullanıcılar') }}
+        {{ link('/ayarlar', 'ayarlar', 'Ayarlar') }}
+      </details>
+      {% endif %}
     </nav>
-    {% if kullanici %}<div class="user">{{ kullanici.ad }}<br><a href="/cikis">Çıkış</a></div>{% endif %}
+    {% if kullanici %}<div class="user">{{ kullanici.ad }}<br><a href="/parola">Parola</a> · <a href="/cikis">Çıkış</a></div>{% endif %}
   </aside>
-  <main>{% block icerik %}{% endblock %}</main>
+  <main>
+    {% if tamam %}<div class="notice">{{ tamam }}</div>{% endif %}
+    {% if hata %}<div class="err">{{ hata }}</div>{% endif %}
+    {% block icerik %}{% endblock %}
+  </main>
 </div>
 </body>
 </html>

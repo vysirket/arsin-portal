@@ -137,6 +137,8 @@ def calistir(mdb: str, sifirla: bool) -> None:
     with psycopg.connect(DATABASE_URL) as con, con.cursor() as cur:
         here = os.path.dirname(__file__)
         if sifirla:
+            # Firma kimlikleri yeniden üretileceği için sözleşmelerin firma bağlantısı kaldırılır (sözleşme verisi korunur)
+            cur.execute("DO $$ BEGIN IF to_regclass('sozlesme') IS NOT NULL THEN UPDATE sozlesme SET firma_id=NULL; END IF; END $$")
             cur.execute("DROP TABLE IF EXISTS firma_yillik, degisiklik_kaydi, egitim, rehber, kisi, kurum, parsel, yetkili, firma, sektor CASCADE")
         cur.execute(open(os.path.join(here, "schema.sql"), encoding="utf-8").read())
 

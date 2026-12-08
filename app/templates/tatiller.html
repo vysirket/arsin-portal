@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Resmi tatiller{% endblock %}
+{% block icerik %}
+<div class="head"><div><h1>Resmi tatiller</h1><p>İzin gün hesabında düşülen günler. Dini bayramlar her yıl değiştiği için yeni yılın tarihlerini buradan ekleyin.</p></div></div>
+<div class="grid g-main">
+  <div class="card tw"><table class="t">
+    <thead><tr><th>Tarih</th><th>Gün</th><th>Ad</th><th></th><th></th></tr></thead>
+    <tbody>{% set GUNLER = ['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'] %}{% for r in rows %}<tr>
+      <td class="nw">{{ r.tarih|tarih }}</td><td class="small">{{ GUNLER[r.tarih.weekday()] }}</td><td>{{ r.ad }}</td>
+      <td>{% if r.yarim %}<span class="tag">yarım gün</span>{% endif %}</td>
+      <td><form method="post" action="/tatiller/{{ r.tarih.isoformat() }}/sil" onsubmit="return confirm('Silinsin mi?')"><button class="btn sm danger">Sil</button></form></td>
+    </tr>{% endfor %}</tbody></table></div>
+  <div class="card"><h2>Tatil ekle</h2>
+    <form method="post" action="/tatiller/ekle" class="stack">
+      <label class="f">Tarih<input type="date" name="tarih" required></label>
+      <label class="f">Ad<input type="text" name="ad" required placeholder="ör. Ramazan Bayramı 1. gün"></label>
+      <label class="cb"><input type="checkbox" name="yarim"> Yarım gün (arife, 28 Ekim)</label>
+      <div><button class="btn pri">Ekle</button></div>
+    </form></div>
+</div>
+{% endblock %}

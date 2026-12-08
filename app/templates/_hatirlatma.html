@@ -1,0 +1,18 @@
+{% if h.suresi_dolan or h.yaklasan_bitis or h.geciken_odeme or h.yaklasan_odeme %}
+<div class="grid g2" style="margin-bottom:16px">
+  {% if h.suresi_dolan or h.yaklasan_bitis %}
+  <div class="card alert-box {{ 'bad' if h.suresi_dolan }}"><h2>Sözleşme bitişleri</h2>
+    {% for s in h.suresi_dolan %}<div style="padding:3px 0"><a href="/sozlesmeler/{{ s.id }}"><b>{{ s.karsi_taraf }}</b></a> {{ s.hizmet_turu or '' }}
+      <span class="pill kotu">{{ s.bitis|tarih }} bitti</span></div>{% endfor %}
+    {% for s in h.yaklasan_bitis %}<div style="padding:3px 0"><a href="/sozlesmeler/{{ s.id }}"><b>{{ s.karsi_taraf }}</b></a> {{ s.hizmet_turu or '' }}
+      <span class="pill uyari">{{ s.bitis|tarih }} · {{ s.kalan_gun }} gün</span></div>{% endfor %}
+  </div>{% endif %}
+  {% if h.geciken_odeme or h.yaklasan_odeme %}
+  <div class="card alert-box {{ 'bad' if h.geciken_odeme }}"><h2>Ödemeler</h2>
+    {% for o in h.geciken_odeme %}<div style="padding:3px 0"><a href="/sozlesmeler/{{ o.sozlesme_id }}#odemeler"><b>{{ o.karsi_taraf }}</b></a>
+      {{ o.tutar|sayi(2) if o.tutar }} {{ o.para_birimi or '' }} <span class="pill kotu">{{ o.vade|tarih }} · {{ -o.kalan_gun }} gün gecikti</span></div>{% endfor %}
+    {% for o in h.yaklasan_odeme %}<div style="padding:3px 0"><a href="/sozlesmeler/{{ o.sozlesme_id }}#odemeler"><b>{{ o.karsi_taraf }}</b></a>
+      {{ o.tutar|sayi(2) if o.tutar }} {{ o.para_birimi or '' }} <span class="pill uyari">{{ o.vade|tarih }}{{ ' · bugün' if o.kalan_gun == 0 else ' · %s gün'|format(o.kalan_gun) }}</span></div>{% endfor %}
+  </div>{% endif %}
+</div>
+{% endif %}

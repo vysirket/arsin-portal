@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}İzin onayları{% endblock %}
+{% macro tablo(rows, bos) %}
+<div class="tw" style="border:0"><table class="t">
+  <thead><tr><th>Personel</th><th>Tür</th><th>Tarih</th><th class="n">Gün</th><th>Talep</th><th></th></tr></thead>
+  <tbody>{% for i in rows %}<tr>
+    <td><b>{{ i.ad_soyad }}</b>{% if i.gorev %}<div class="small">{{ i.gorev }}</div>{% endif %}</td>
+    <td>{{ IZIN_TURLERI[i.tur] }}</td>
+    <td class="nw">{{ i.baslangic|tarih }}{% if i.bitis and i.bitis != i.baslangic %} – {{ i.bitis|tarih }}{% endif %}</td>
+    <td class="n">{{ i.gun|gun }}</td>
+    <td class="small nw">{{ i.talep_zamani|zaman }}</td>
+    <td><a class="btn sm pri" href="/izin/{{ i.id }}">Aç</a></td>
+  </tr>{% else %}<tr><td colspan="6" class="sub">{{ bos }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endmacro %}
+{% block icerik %}
+<div class="head"><div><h1>İzin onayları</h1><p>Akış: Personel → Birim sorumlusu → Yönetici asistanı (form + ön yazı) → Müdür</p></div></div>
+<div class="stack">
+  {% if yetki.birim_onay %}
+  <div class="card"><h2>Birim sorumlusu onayınızı bekleyenler <span class="pill s-birim">{{ kuyruk.birim|length }}</span></h2>
+    {{ tablo(kuyruk.birim, 'Bekleyen talep yok.') }}</div>
+  {% endif %}
+  {% if yetki.asistan %}
+  <div class="card"><h2>Form ve ön yazı hazırlanacaklar <span class="pill s-asistan">{{ kuyruk.asistan|length }}</span></h2>
+    <p class="small" style="margin-top:-6px">Birim sorumlusunun onayladığı talepler. Formu yazdırın, ön yazıyı hazırlayın ve müdüre sunun; imzalı belge geldiğinde yükleyin.</p>
+    {{ tablo(kuyruk.asistan, 'Hazırlanacak talep yok.') }}</div>
+  {% endif %}
+  {% if yetki.mudur or yetki.asistan %}
+  <div class="card"><h2>Müdür onayında <span class="pill s-mudur">{{ kuyruk.mudur|length }}</span></h2>
+    {{ tablo(kuyruk.mudur, 'Müdür onayında bekleyen talep yok.') }}</div>
+  {% endif %}
+  {% if son %}
+  <div class="card"><h2>Son sonuçlananlar</h2>
+    <div class="tw" style="border:0"><table class="t"><tbody>{% for i in son %}<tr>
+      <td><b>{{ i.ad_soyad }}</b></td><td>{{ IZIN_TURLERI[i.tur] }}</td>
+      <td class="nw">{{ i.baslangic|tarih }}{% if i.bitis and i.bitis != i.baslangic %} – {{ i.bitis|tarih }}{% endif %}</td>
+      <td class="n">{{ i.gun|gun }} gün</td><td><span class="pill s-{{ i.durum }}">{{ IZIN_DURUM[i.durum] }}</span></td>
+      <td><a class="small" href="/izin/{{ i.id }}">Aç</a></td></tr>{% endfor %}</tbody></table></div></div>
+  {% endif %}
+</div>
+{% endblock %}
