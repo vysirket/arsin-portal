@@ -1,9 +1,26 @@
 {% extends "base.html" %}
-{% block title %}{{ s.karsi_taraf }} – Sözleşme{% endblock %}
+{% block title %}{{ s.karsi_taraf }} – Sözleşme<script>
+const sayi=v=>{v=(v||'').trim(); if(v.includes(',')) v=v.replace(/\./g,'').replace(',','.'); return parseFloat(v)};
+const tr=(v,d=2)=>v.toLocaleString('tr-TR',{minimumFractionDigits:d,maximumFractionDigits:d});
+function tlHesapla(f){ const k=f.querySelector('[name=kur]'), t=f.querySelector('[name=odenen_tutar]'), tl=f.querySelector('[name=odenen_tl]');
+  if(!k||!tl) return; const a=sayi(t.value), b=sayi(k.value); if(a&&b) tl.value=tr(a*b); }
+async function kurAl(pb, tarih){ const r=await fetch(`/kur?pb=${pb}&tarih=${tarih}`); const j=await r.json(); if(!j.kur) alert(j.hata||'Kur alınamadı'); return j; }
+async function tcmbOdeme(b, pb){ const f=b.form; const j=await kurAl(pb, f.querySelector('[name=odeme_tarihi]').value);
+  if(j.kur){ f.querySelector('[name=kur]').value=String(j.kur).replace('.',','); b.title='TCMB '+j.tarih; tlHesapla(f); } }
+async function tcmbArtis(b){ const f=b.form; const j=await kurAl(f.dataset.pb, f.querySelector('[name=tarih]').value);
+  if(j.kur){ f.querySelector('[name=deger]').value=String(j.kur).replace('.',','); b.title='TCMB '+j.tarih; } }
+</script>
+{% endblock %}
 {% macro odeme_formu(o, baslik) %}
 <form method="post" action="/sozlesme-odeme/{{ o.id }}/kapat" enctype="multipart/form-data" class="form-grid odeme-form">
   <label class="f">Ödeme tarihi<input type="date" name="odeme_tarihi" value="{{ (o.odeme_tarihi or bugun).isoformat() }}" required></label>
-  <label class="f">Ödenen tutar<input type="text" inputmode="decimal" name="odenen_tutar" value="{{ (o.odenen_tutar if o.odenen_tutar is not none else o.tutar)|tl }}"></label>
+  <label class="f">Ödenen tutar ({{ o.pb }})<input type="text" inputmode="decimal" name="odenen_tutar" value="{{ (o.odenen_tutar if o.odenen_tutar is not none else o.tutar)|tl }}" oninput="tlHesapla(this.form)"></label>
+  {% if o.pb != 'TL' %}
+  <label class="f">Ödeme günü {{ o.pb }} kuru
+    <span style="display:flex;gap:6px"><input type="text" inputmode="decimal" name="kur" value="{{ o.kur|gun if o.kur else '' }}" style="flex:1;min-width:0" oninput="tlHesapla(this.form)">
+    <button type="button" class="btn sm" onclick="tcmbOdeme(this, '{{ o.pb }}')">TCMB</button></span></label>
+  <label class="f">TL karşılığı<input type="text" inputmode="decimal" name="odenen_tl" value="{{ o.odenen_tl|tl if o.odenen_tl is not none else '' }}"></label>
+  {% endif %}
   <label class="f">Ödeme şekli<select name="odeme_sekli"><option value="">—</option>{% for k, v in ODEME_SEKLI.items() %}<option value="{{ k }}" {{ 'selected' if o.odeme_sekli==k }}>{{ v }}</option>{% endfor %}</select></label>
   <label class="f">Fatura no<input type="text" name="fatura_no" value="{{ o.fatura_no or '' }}"></label>
   <label class="f">Fatura tarihi<input type="date" name="fatura_tarihi" value="{{ o.fatura_tarihi or '' }}"></label>
@@ -25,9 +42,13 @@
 
 <div class="grid g4">
   <div class="card kpi"><div class="l">Toplam sözleşme bedeli</div><div class="v">{{ s.bedel|tl if s.bedel else '—' }}</div><div class="s">{{ s.para_birimi }} · {{ 'KDV dahil' if s.kdv_dahil else 'KDV hariç' }}</div></div>
-  <div class="card kpi"><div class="l">{{ 'Ödenen' if s.odeme_yonu=='odeme' else 'Tahsil edilen' }}</div><div class="v">{{ top.odenen|tl }}</div><div class="s">{{ s.para_birimi }}</div></div>
-  <div class="card kpi"><div class="l">Kalan (planlı)</div><div class="v">{{ top.kalan|tl }}</div><div class="s">{{ s.para_birimi }}</div></div>
-  <div class="card kpi"><div class="l">Vadesi geçmiş</div><div class="v" style="color:{{ 'var(--bad)' if top.geciken else 'inherit' }}">{{ top.geciken|tl }}</div><div class="s">{{ s.para_birimi }}</div></div>
+  <div class="card kpi"><div class="l">{{ 'Ödenen' if s.odeme_yonu=='odeme' else 'Tahsil edilen' }}</div>
+    {% for pb, t in top.items() %}<div class="{{ 'v' if loop.first else '' }}" style="{{ '' if loop.first else 'font-weight:600;margin-top:4px' }}">{{ t.odenen|tl }} <span class="small">{{ pb }}</span></div>{% endfor %}
+    {% if odenen_tl %}<div class="s">Dövizli ödemelerin TL karşılığı {{ odenen_tl|tl }} TL</div>{% endif %}</div>
+  <div class="card kpi"><div class="l">Kalan (planlı)</div>
+    {% for pb, t in top.items() %}<div class="{{ 'v' if loop.first else '' }}" style="{{ '' if loop.first else 'font-weight:600;margin-top:4px' }}">{{ t.kalan|tl }} <span class="small">{{ pb }}</span></div>{% endfor %}</div>
+  <div class="card kpi"><div class="l">Vadesi geçmiş</div>
+    {% for pb, t in top.items() %}<div class="{{ 'v' if loop.first else '' }}" style="color:{{ 'var(--bad)' if t.geciken else 'inherit' }};{{ '' if loop.first else 'font-weight:600;margin-top:4px' }}">{{ t.geciken|tl }} <span class="small">{{ pb }}</span></div>{% endfor %}</div>
 </div>
 
 <div class="card" id="kalemler" style="margin-top:16px"><h2>Bedel kalemleri ve artışlar</h2>
@@ -38,26 +59,40 @@
         <div class="small">{{ KALEM_PERIYOT[k.periyot] }} · ilk vade {{ k.ilk_vade|tarih }}{% if k.son_vade %} · son vade {{ k.son_vade|tarih }}{% endif %} · {{ k.artis_metni }}
           {% if k.sonraki_artis %} · sonraki artış {{ k.sonraki_artis|tarih }}{% endif %}</div></div>
       <div style="text-align:right">
-        <div>Başlangıç tutarı {{ k.tutar|tl }} → <b>güncel {{ k.guncel|tl }}</b> {{ s.para_birimi }}{% if k.guncel_tahmini %} <span class="pill uyari">tahmini</span>{% endif %}</div>
+        <div>Başlangıç tutarı {{ k.tutar|tl }} → <b>güncel {{ k.guncel|tl }}</b> {{ k.para_birimi or s.para_birimi }}{% if k.guncel_tahmini %} <span class="pill uyari">tahmini</span>{% endif %}</div>
         <div class="small">Ödenen {{ k.odenen|tl }} · kalan {{ k.kalan|tl }}</div></div>
     </div>
-    {% for t in k.bekleyen %}<div class="err" style="margin:8px 0 0">{{ t|tarih }} tarihli {{ ARTIS_TURU[k.artis_turu] }} artışının gerçekleşen oranı girilmedi; bu tarihten sonraki taksitler tahmini oranla hesaplanıyor.</div>{% endfor %}
-    {% if k.artis_turu != 'yok' %}
-    <details style="margin-top:8px" {{ 'open' if k.bekleyen }}><summary class="small">Artış geçmişi ve oran girişi ({{ k.artislar|length }})</summary>
+    {% for t in k.bekleyen %}<div class="err" style="margin:8px 0 0">{{ t|tarih }} tarihli artışın {{ 'kuru' if k.artis_turu in DOVIZLI else 'oranı' }} girilmedi ({{ ARTIS_TURU[k.artis_turu] }}); bu tarihten sonraki taksitler tahmini oranla hesaplanıyor.</div>{% endfor %}
+    <details style="margin-top:8px" {{ 'open' if k.bekleyen }}><summary class="small">{{ 'Artış geçmişi ve oran girişi' if k.artis_turu != 'yok' else 'Elle artış uygula' }} ({{ k.artislar|length }})</summary>
       {% if k.artislar %}<table class="t" style="margin-top:6px"><thead><tr><th>Geçerlilik</th><th>Uygulanan</th><th>Giren</th><th></th></tr></thead><tbody>
         {% for a in k.artislar %}<tr><td>{{ a.tarih|tarih }}</td><td>{{ a.aciklama }}</td><td class="small">{{ a.kullanici }} · {{ a.zaman|zaman }}</td>
           <td><form method="post" action="/sozlesme-artis/{{ a.id }}/sil" onsubmit="return confirm('Kayıt silinsin mi? Planlanan tutarlar yeniden hesaplanır.')"><button class="btn sm danger">Sil</button></form></td></tr>{% endfor %}
       </tbody></table>{% endif %}
-      <form method="post" action="/sozlesme-kalem/{{ k.id }}/artis" class="inline-form" style="margin-top:10px">
-        <select name="tarih">{% for t in k.artis_tarihleri %}<option value="{{ t.isoformat() }}" {{ 'selected' if k.bekleyen and t == k.bekleyen[0] }}>{{ t|tarih }}</option>{% endfor %}</select>
-        <input type="text" name="deger" inputmode="decimal" placeholder="{{ 'Gerçekleşen yıllık ' ~ ARTIS_TURU[k.artis_turu] ~ ' %' if k.artis_turu in ['tufe','ufe','tufe_ufe'] else ('Artış tutarı' if k.artis_turu=='tutar' else 'Uygulanan oran %') }}" style="width:230px" required>
-        <input type="hidden" name="tip" value="{{ 'tutar' if k.artis_turu=='tutar' else 'endeks' }}">
+      {% set ilk_tarih = k.bekleyen[0] if k.bekleyen else (k.sonraki_artis or bugun) %}
+      <form method="post" action="/sozlesme-kalem/{{ k.id }}/artis" class="inline-form artis-form" style="margin-top:10px" data-pb="{{ DOVIZLI.get(k.artis_turu, '') }}">
+        <input type="date" name="tarih" value="{{ ilk_tarih.isoformat() }}" list="at{{ k.id }}" required title="Artışın geçerli olduğu tarih">
+        <datalist id="at{{ k.id }}">{% for t in k.artis_tarihleri %}<option value="{{ t.isoformat() }}">{% endfor %}</datalist>
+        {% if k.artis_turu in DOVIZLI %}
+          <input type="text" name="deger" inputmode="decimal" placeholder="O tarihteki {{ DOVIZLI[k.artis_turu] }} kuru" style="width:170px" required>
+          <button type="button" class="btn sm" onclick="tcmbArtis(this)">TCMB kuru</button>
+          <input type="hidden" name="tip" value="kur">
+        {% elif k.artis_turu == 'tutar' %}
+          <select name="tip"><option value="tutar">Tutar artışı</option><option value="oran">Oran (%)</option></select>
+          <input type="text" name="deger" inputmode="decimal" placeholder="Değer" style="width:140px" required>
+        {% elif k.artis_turu in ['tufe','ufe','tufe_ufe'] %}
+          <select name="tip"><option value="endeks">Gerçekleşen {{ ARTIS_TURU[k.artis_turu] }} %</option><option value="oran">Doğrudan uygulanan oran %</option></select>
+          <input type="text" name="deger" inputmode="decimal" placeholder="%" style="width:110px" required>
+        {% else %}
+          <input type="text" name="deger" inputmode="decimal" placeholder="Uygulanacak oran %" style="width:170px" required>
+          <input type="hidden" name="tip" value="oran">
+        {% endif %}
         <input type="text" name="aciklama" placeholder="Açıklama (ör. TÜİK Ocak 2027)">
         <button class="btn sm pri">Kaydet ve taksitleri güncelle</button>
       </form>
       {% if k.artis_ek %}<p class="small">Girilen endeks oranına {{ k.artis_ek|gun }} puan eklenerek uygulanır.</p>{% endif %}
+      {% if k.artis_turu in DOVIZLI %}<p class="small">Artış oranı, girilen kurun bir önceki kura (ilk artışta baz kur {{ k.artis_baz_kur|gun if k.artis_baz_kur else 'girilmemiş' }}) göre değişimidir.</p>{% endif %}
+      {% if k.artis_turu == 'yok' %}<p class="small">Bu kalemde planlı artış yok; burada girilen oran, seçilen tarihten sonraki taksitlere bir kez uygulanır.</p>{% endif %}
     </details>
-    {% endif %}
   </div>
   {% else %}<p class="empty">Bedel kalemi girilmemiş. <a href="/sozlesmeler/{{ s.id }}/duzenle">Düzenle</a> ekranından ana bedel, bakım ve servis kalemlerini ekleyin.</p>{% endfor %}
 </div>
@@ -74,13 +109,14 @@
     <tbody>{% for o in odemeler %}<tr id="o{{ o.id }}">
       <td class="nw">{{ o.vade|tarih }}</td>
       <td>{{ o.kalem_ad or '' }}<div class="small">{{ o.aciklama or '' }}</div></td>
-      <td class="n">{{ o.tutar|tl }}{% if o.tahmini and not o.odendi %}<div><span class="tag" title="Endeks oranı girilmedi">tahmini</span></div>{% endif %}</td>
+      <td class="n">{{ o.tutar|tl }}{% if o.pb != 'TL' %} <span class="small">{{ o.pb }}</span>{% endif %}{% if o.tahmini and not o.odendi %}<div><span class="tag" title="Endeks oranı girilmedi">tahmini</span></div>{% endif %}</td>
       <td>{% if o.odendi %}<span class="pill iyi">Ödendi</span>
           {% elif o.kalan < 0 %}<span class="pill kotu">{{ -o.kalan }} gün gecikti</span>
           {% elif o.kalan <= 7 %}<span class="pill uyari">{{ 'Bugün' if o.kalan == 0 else '%s gün kaldı'|format(o.kalan) }}</span>
           {% else %}<span class="pill kapali">Bekliyor</span>{% endif %}</td>
       <td class="small">{% if o.odendi %}
           {{ o.odeme_tarihi|tarih }} · {{ o.odenen_tutar|tl }}{% if o.odenen_tutar is not none and o.tutar is not none and o.odenen_tutar != o.tutar %} <span class="tag">plan {{ o.tutar|tl }}</span>{% endif %}
+          {% if o.kur %}<br>Kur {{ o.kur|gun }}{% if o.odenen_tl is not none %} · {{ o.odenen_tl|tl }} TL{% endif %}{% endif %}
           {% if o.fatura_no %}<br>Fatura {{ o.fatura_no }}{% if o.fatura_tarihi %} ({{ o.fatura_tarihi|tarih }}){% endif %}{% endif %}
           {% if o.odeme_sekli %}<br>{{ ODEME_SEKLI[o.odeme_sekli] }}{% if o.dekont_no %} · {{ o.dekont_no }}{% endif %}{% endif %}
           {% if not o.fatura_no %}<br><span style="color:var(--warn)">Fatura bilgisi yok</span>{% endif %}
@@ -90,7 +126,7 @@
         <details class="islem"><summary class="btn sm {{ '' if o.odendi else 'pri' }}">{{ 'İşlemler' if o.odendi else 'Kapat' }}</summary>
           <div class="islem-panel">
             <button type="button" class="btn sm kapat-x" onclick="this.closest('details').open=false">Kapat ✕</button>
-            <p style="margin:12px 0 0"><b>{{ o.kalem_ad or 'Ödeme' }}</b> · vade {{ o.vade|tarih }} · {{ o.tutar|tl }} {{ s.para_birimi }}</p>
+            <p style="margin:12px 0 0"><b>{{ o.kalem_ad or 'Ödeme' }}</b> · vade {{ o.vade|tarih }} · {{ o.tutar|tl }} {{ o.pb }}</p>
             {% if not o.odendi %}
               <h3>Ödendi olarak kapat</h3>{{ odeme_formu(o, 'Ödendi olarak kapat') }}
             {% else %}
@@ -118,7 +154,9 @@
     <form method="post" action="/sozlesmeler/{{ s.id }}/odeme" enctype="multipart/form-data" class="form-grid" style="margin-top:12px;grid-template-columns:repeat(4,minmax(0,1fr))">
       <label class="f">Kalem<select name="kalem_id"><option value="">—</option>{% for k in kalemler %}<option value="{{ k.id }}">{{ k.ad }}</option>{% endfor %}</select></label>
       <label class="f">Vade<input type="date" name="vade" required></label>
-      <label class="f">Tutar<input type="text" inputmode="decimal" name="tutar"></label>
+      <label class="f">Tutar
+        <span style="display:flex;gap:6px"><input type="text" inputmode="decimal" name="tutar" style="flex:1;min-width:0">
+        <select name="para_birimi" style="width:76px"><option value="">kalem</option>{% for p in PARA_BIRIMI %}<option>{{ p }}</option>{% endfor %}</select></span></label>
       <label class="f">Açıklama<input type="text" name="aciklama"></label>
       <label class="cb" style="grid-column:span 4"><input type="checkbox" name="odendi" onchange="this.form.querySelectorAll('.odendi-alan').forEach(e=>e.style.display=this.checked?'':'none')"> Bu ödeme yapıldı (kapatılmış olarak kaydet)</label>
       <label class="f odendi-alan" style="display:none">Ödeme tarihi<input type="date" name="odeme_tarihi"></label>
@@ -127,6 +165,8 @@
       <label class="f odendi-alan" style="display:none">Fatura tarihi<input type="date" name="fatura_tarihi"></label>
       <label class="f odendi-alan" style="display:none">Ödeme şekli<select name="odeme_sekli"><option value="">—</option>{% for k, v in ODEME_SEKLI.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
       <label class="f odendi-alan" style="display:none">Dekont / işlem no<input type="text" name="dekont_no"></label>
+      <label class="f odendi-alan" style="display:none">Kur <span class="small">(dövizli ise)</span><input type="text" inputmode="decimal" name="kur"></label>
+      <label class="f odendi-alan" style="display:none">TL karşılığı <span class="small">(dövizli ise)</span><input type="text" inputmode="decimal" name="odenen_tl"></label>
       <label class="f odendi-alan" style="display:none">Fatura / dekont dosyası<input type="file" name="dosya" accept=".pdf,.jpg,.jpeg,.png"></label>
       <div style="align-self:end"><button class="btn pri">Ekle</button></div>
     </form>
@@ -166,4 +206,15 @@
       <dt>Son güncelleyen</dt><dd class="small">{{ s.guncelleyen or '' }}</dd>
     </dl></div>
 </div>
+<script>
+const sayi=v=>{v=(v||'').trim(); if(v.includes(',')) v=v.replace(/\./g,'').replace(',','.'); return parseFloat(v)};
+const tr=(v,d=2)=>v.toLocaleString('tr-TR',{minimumFractionDigits:d,maximumFractionDigits:d});
+function tlHesapla(f){ const k=f.querySelector('[name=kur]'), t=f.querySelector('[name=odenen_tutar]'), tl=f.querySelector('[name=odenen_tl]');
+  if(!k||!tl) return; const a=sayi(t.value), b=sayi(k.value); if(a&&b) tl.value=tr(a*b); }
+async function kurAl(pb, tarih){ const r=await fetch(`/kur?pb=${pb}&tarih=${tarih}`); const j=await r.json(); if(!j.kur) alert(j.hata||'Kur alınamadı'); return j; }
+async function tcmbOdeme(b, pb){ const f=b.form; const j=await kurAl(pb, f.querySelector('[name=odeme_tarihi]').value);
+  if(j.kur){ f.querySelector('[name=kur]').value=String(j.kur).replace('.',','); b.title='TCMB '+j.tarih; tlHesapla(f); } }
+async function tcmbArtis(b){ const f=b.form; const j=await kurAl(f.dataset.pb, f.querySelector('[name=tarih]').value);
+  if(j.kur){ f.querySelector('[name=deger]').value=String(j.kur).replace('.',','); b.title='TCMB '+j.tarih; } }
+</script>
 {% endblock %}

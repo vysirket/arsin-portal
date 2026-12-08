@@ -21,10 +21,10 @@
     <td>{{ s.hizmet_turu or '' }}</td>
     <td class="nw small">{{ s.baslangic|tarih }} – {{ s.bitis|tarih if s.bitis else 'süresiz' }}</td>
     <td class="n">{{ s.bedel|tl if s.bedel }} {{ s.para_birimi if s.bedel }}</td>
-    <td class="small">{% for k in s.kalemler %}<div>{{ k.ad }} · {{ KALEM_PERIYOT[k.periyot]|lower }}{% if k.artis_turu != 'yok' %} · <span class="tag">{{ ARTIS_TURU[k.artis_turu] }}</span>{% endif %}</div>{% else %}—{% endfor %}
+    <td class="small">{% for k in s.kalemler %}<div>{{ k.ad }} · {{ KALEM_PERIYOT[k.periyot]|lower }}{% if k.para_birimi and k.para_birimi != s.para_birimi %} · {{ k.para_birimi }}{% endif %}{% if k.artis_turu != 'yok' %} · <span class="tag">{{ ARTIS_TURU[k.artis_turu] }}</span>{% endif %}</div>{% else %}—{% endfor %}
       {% if s.odeme_yonu == 'tahsilat' %}<span class="tag">tahsilat</span>{% endif %}</td>
-    <td class="n small">{{ s.odenen|tl }}<br>{{ s.kalan|tl }}</td>
-    <td class="nw">{{ s.sonraki_vade|tarih if s.sonraki_vade else '—' }}{% if s.sonraki_tutar %}<div class="small">{{ s.sonraki_tutar|tl }} {{ s.para_birimi }}</div>{% endif %}{% if s.geciken %}<div><span class="pill kotu">{{ s.geciken }} gecikmiş</span></div>{% endif %}</td>
+    <td class="n small">{{ s.odenen|tl }}<br>{{ s.kalan|tl }} {{ s.para_birimi }}</td>
+    <td class="nw">{{ s.sonraki_vade|tarih if s.sonraki_vade else '—' }}{% if s.sonraki_tutar %}<div class="small">{{ s.sonraki_tutar|tl }} {{ s.sonraki_pb or s.para_birimi }}</div>{% endif %}{% if s.geciken %}<div><span class="pill kotu">{{ s.geciken }} gecikmiş</span></div>{% endif %}</td>
     <td><span class="pill {{ s.durum_sinif }}">{{ s.durum_ad }}</span></td>
   </tr>{% else %}<tr><td colspan="8" class="sub">Kayıt yok.</td></tr>{% endfor %}</tbody>
 </table></div>

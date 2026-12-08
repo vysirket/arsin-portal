@@ -391,3 +391,18 @@ UPDATE sozlesme_odeme SET odenen_tutar = tutar WHERE odendi AND odenen_tutar IS 
 -- Plan satırının ilk planlandığı vade (elle tarihi değiştirilen taksit, plan yenilenince tekrar üretilmesin)
 ALTER TABLE sozlesme_odeme ADD COLUMN IF NOT EXISTS plan_vade date;
 UPDATE sozlesme_odeme SET plan_vade = vade WHERE plan_vade IS NULL AND kalem_id IS NOT NULL;
+
+-- ===================== v5: döviz ve elle artış =====================
+ALTER TABLE sozlesme_kalem ADD COLUMN IF NOT EXISTS para_birimi   text;            -- boşsa sözleşmenin para birimi
+ALTER TABLE sozlesme_kalem ADD COLUMN IF NOT EXISTS artis_baz_kur numeric(14,4);   -- dövize endeksli artışta başlangıç kuru
+DO $$ BEGIN
+  ALTER TABLE sozlesme_kalem DROP CONSTRAINT IF EXISTS sozlesme_kalem_artis_turu_check;
+  ALTER TABLE sozlesme_kalem ADD CONSTRAINT sozlesme_kalem_artis_turu_check
+    CHECK (artis_turu IN ('yok','oran','tutar','tufe','ufe','tufe_ufe','elle','doviz_usd','doviz_eur'));
+END $$;
+ALTER TABLE sozlesme_artis ADD COLUMN IF NOT EXISTS kur  numeric(14,4);            -- dövize endeksli artışta o tarihteki kur
+ALTER TABLE sozlesme_artis ADD COLUMN IF NOT EXISTS not_ text;
+ALTER TABLE sozlesme_odeme ADD COLUMN IF NOT EXISTS para_birimi text;
+ALTER TABLE sozlesme_odeme ADD COLUMN IF NOT EXISTS kur         numeric(14,4);     -- dövizli ödemede ödeme günü kuru
+ALTER TABLE sozlesme_odeme ADD COLUMN IF NOT EXISTS odenen_tl   numeric(16,2);
+UPDATE sozlesme_odeme o SET para_birimi = s.para_birimi FROM sozlesme s WHERE s.id = o.sozlesme_id AND o.para_birimi IS NULL;

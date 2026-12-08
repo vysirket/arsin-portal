@@ -7,7 +7,9 @@
   <div class="form-grid" style="grid-template-columns:2fr 1.3fr 1fr 1fr">
     <label class="f">Kalem adı<input type="text" name="k_ad" value="{{ k.ad or '' }}" placeholder="ör. Ana sözleşme bedeli, Yıllık bakım"></label>
     <label class="f">Tür<select name="k_tur">{% for a, b in KALEM_TURU.items() %}<option value="{{ a }}" {{ 'selected' if k.tur==a }}>{{ b }}</option>{% endfor %}</select></label>
-    <label class="f">Tutar (ilk dönem)<input type="text" inputmode="decimal" name="k_tutar" value="{{ k.tutar|tl if k.tutar is not none else '' }}"></label>
+    <label class="f">Tutar (ilk dönem)
+      <span style="display:flex;gap:6px"><input type="text" inputmode="decimal" name="k_tutar" value="{{ k.tutar|tl if k.tutar is not none else '' }}" style="flex:1;min-width:0">
+      <select name="k_para_birimi" style="width:76px" title="Kalemin para birimi">{% for p in PARA_BIRIMI %}<option {{ 'selected' if (k.para_birimi or s.para_birimi or 'TL')==p }}>{{ p }}</option>{% endfor %}</select></span></label>
     <label class="f">Ödeme periyodu<select name="k_periyot">{% for a, b in KALEM_PERIYOT.items() %}<option value="{{ a }}" {{ 'selected' if k.periyot==a }}>{{ b }}</option>{% endfor %}</select></label>
     <label class="f">İlk vade / ödeme tarihi<input type="date" name="k_ilk_vade" value="{{ k.ilk_vade or '' }}"></label>
     <label class="f">Son vade <span class="small">(boşsa sözleşme bitişi)</span><input type="date" name="k_son_vade" value="{{ k.son_vade or '' }}"></label>
@@ -16,6 +18,9 @@
     <label class="f">Artış<select name="k_artis_turu" class="artis-tur">{% for a, b in ARTIS_TURU.items() %}<option value="{{ a }}" {{ 'selected' if (k.artis_turu or 'yok')==a }}>{{ b }}</option>{% endfor %}</select></label>
     <label class="f artis-deger"><span class="lbl">Artış oranı (%)</span><input type="text" inputmode="decimal" name="k_artis_degeri" value="{{ k.artis_degeri|gun if k.artis_degeri is not none else '' }}"></label>
     <label class="f artis-ek">Endekse ek puan<input type="text" inputmode="decimal" name="k_artis_ek" value="{{ k.artis_ek|gun if k.artis_ek is not none else '' }}" placeholder="ör. 2"></label>
+    <label class="f artis-kur">Baz kur <span class="small">(sözleşme tarihindeki)</span>
+      <span style="display:flex;gap:6px"><input type="text" inputmode="decimal" name="k_baz_kur" value="{{ k.artis_baz_kur|gun if k.artis_baz_kur is not none else '' }}" style="flex:1;min-width:0">
+      <button type="button" class="btn sm" onclick="tcmbBaz(this)" title="İlk vade tarihindeki TCMB döviz satış kuru">TCMB</button></span></label>
     <label class="f artis-tarih">İlk artış tarihi<input type="date" name="k_artis_tarihi" value="{{ k.artis_tarihi or '' }}" title="Boşsa ilk vadeden 1 yıl sonra"></label>
   </div>
   <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
@@ -86,21 +91,33 @@
 <script>
 const t=document.getElementById('taraf'), fs=document.getElementById('firma-sec');
 const g=()=>fs.style.display = t.value==='firma' ? '' : 'none'; t.addEventListener('change', g); g();
-const ENDEKS=['tufe','ufe','tufe_ufe'];
+const ENDEKS=['tufe','ufe','tufe_ufe'], DOVIZ={'doviz_usd':'USD','doviz_eur':'EUR'};
 function artisGuncelle(kart){
   const tur=kart.querySelector('.artis-tur').value;
   kart.querySelector('.artis-deger').style.display = tur==='yok' ? 'none' : '';
   kart.querySelector('.artis-tarih').style.display = tur==='yok' ? 'none' : '';
   kart.querySelector('.artis-ek').style.display = ENDEKS.includes(tur) ? '' : 'none';
-  kart.querySelector('.artis-deger .lbl').textContent = tur==='tutar' ? 'Yıllık artış tutarı' : (ENDEKS.includes(tur) ? 'Tahmini yıllık oran (%)' : 'Yıllık artış oranı (%)');
-  kart.querySelector('.artis-ipucu').textContent = ENDEKS.includes(tur)
-    ? 'Planda tahmini oran kullanılır; gerçekleşen oran her yıl sözleşme sayfasından girilir.' : '';
+  kart.querySelector('.artis-kur').style.display = DOVIZ[tur] ? '' : 'none';
+  kart.querySelector('.artis-deger .lbl').textContent =
+    tur==='tutar' ? 'Yıllık artış tutarı' :
+    ENDEKS.includes(tur) ? 'Tahmini yıllık oran (%)' :
+    DOVIZ[tur] ? 'Tahmini yıllık kur artışı (%)' :
+    tur==='elle' ? 'Tahmini oran (%) – boş bırakılabilir' : 'Yıllık artış oranı (%)';
+  kart.querySelector('.artis-ipucu').textContent =
+    ENDEKS.includes(tur) ? 'Planda tahmini oran kullanılır; gerçekleşen oran her yıl sözleşme sayfasından girilir.' :
+    DOVIZ[tur] ? 'Her artış tarihinde o günün kuru girilir (ya da TCMB’den alınır); artış oranı önceki kura göre hesaplanır.' :
+    tur==='elle' ? 'Her artış tarihinde uygulanan oranı sözleşme sayfasından elle girersiniz.' : '';
 }
 function kalemHazirla(kart){ kart.querySelector('.artis-tur').addEventListener('change',()=>artisGuncelle(kart)); artisGuncelle(kart); }
 function kalemEkle(){
   const d=document.getElementById('kalem-sablon').content.firstElementChild.cloneNode(true);
   document.getElementById('kalemler').appendChild(d); kalemHazirla(d);
   const bas=document.querySelector('[name=baslangic]').value; if(bas && !d.querySelector('[name=k_ilk_vade]').value) d.querySelector('[name=k_ilk_vade]').value=bas;
+}
+async function tcmbBaz(b){
+  const kart=b.closest('.kalem'), pb=DOVIZ[kart.querySelector('.artis-tur').value], t=kart.querySelector('[name=k_ilk_vade]').value;
+  const r=await fetch(`/kur?pb=${pb}&tarih=${t}`); const j=await r.json();
+  if(j.kur){ kart.querySelector('[name=k_baz_kur]').value=String(j.kur).replace('.',','); b.title='TCMB '+j.tarih; } else alert(j.hata||'Kur alınamadı');
 }
 function kalemSil(b){ if(confirm('Kalem kaldırılsın mı? Ödenmemiş planlı taksitleri silinir, ödenmişler kalır.')) b.closest('.kalem').remove(); }
 document.querySelectorAll('#kalemler .kalem').forEach(kalemHazirla);

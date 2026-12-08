@@ -8,9 +8,9 @@ from urllib.parse import quote
 
 from jinja2 import Undefined
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
-from . import hatirlatma
+from . import hatirlatma, kur as kurmod
 from . import sozlesme_hesap as sh
 from .db import pool, q, q1
 from .idari import BELGE_DIZINI, belge_kaydet, belgeler, sayi_, tarih_, u_, yetki
@@ -20,7 +20,7 @@ router = APIRouter()
 
 TARAF_TURU = {"tedarikci": "Tedarikçi / hizmet alımı", "kurum": "Kurum / kamu", "firma": "OSB firması"}
 BELGE_TURU = {"sozlesme": "Sözleşme (taranmış)", "ek": "Ek protokol / zeyilname", "teminat": "Teminat mektubu", "diger": "Diğer"}
-tpl.env.globals.update(TARAF_TURU=TARAF_TURU, KALEM_TURU=sh.KALEM_TURU, KALEM_PERIYOT=sh.KALEM_PERIYOT,
+tpl.env.globals.update(DOVIZLI=sh.DOVIZLI, SONRADAN=sh.SONRADAN, PARA_BIRIMI=sh.PARA_BIRIMI, TARAF_TURU=TARAF_TURU, KALEM_TURU=sh.KALEM_TURU, KALEM_PERIYOT=sh.KALEM_PERIYOT,
                        ARTIS_TURU=sh.ARTIS_TURU, ODEME_SEKLI=sh.ODEME_SEKLI, BELGE_TURU=BELGE_TURU)
 def _tl(v):
     if v is None or isinstance(v, Undefined) or v == "":
@@ -49,16 +49,17 @@ def plan_olustur(con, sid: int, gecmis_odendi: bool = False, kim: str = "") -> i
         mevcut = {r["v"] for r in con.execute("SELECT coalesce(plan_vade, vade) AS v FROM sozlesme_odeme WHERE kalem_id=%s", (k["id"],)).fetchall()}
         gercek = gercek_artislar(con, k["id"])
         tarihler = sh.vade_tarihleri(k, s["bitis"])
+        pb = k["para_birimi"] or s["para_birimi"]
         for i, t in enumerate(tarihler, 1):
             if t in mevcut:
                 continue
             tutar, tahmini = sh.tutar_hesapla(k, t, gercek)
             gecmis = gecmis_odendi and t < date.today()
             aciklama = k["ad"] + (f" {i}/{len(tarihler)}" if len(tarihler) > 1 else "")
-            oid = con.execute("""INSERT INTO sozlesme_odeme (sozlesme_id, kalem_id, vade, plan_vade, tutar, aciklama, plan, tahmini, odendi,
+            oid = con.execute("""INSERT INTO sozlesme_odeme (sozlesme_id, kalem_id, para_birimi, vade, plan_vade, tutar, aciklama, plan, tahmini, odendi,
                                  odeme_tarihi, odenen_tutar, kapatan, kapatma_zamani)
-                                 VALUES (%s,%s,%s,%s,%s,%s,true,%s,%s,%s,%s,%s,%s) RETURNING id""",
-                              (sid, k["id"], t, t, tutar, aciklama, tahmini, gecmis, t if gecmis else None, tutar if gecmis else None,
+                                 VALUES (%s,%s,%s,%s,%s,%s,%s,true,%s,%s,%s,%s,%s,%s) RETURNING id""",
+                              (sid, k["id"], pb, t, t, tutar, aciklama, tahmini, gecmis, t if gecmis else None, tutar if gecmis else None,
                                kim if gecmis else None, datetime.now() if gecmis else None)).fetchone()["id"]
             if gecmis:
                 odeme_log(con, oid, kim, "Geçmiş ödeme olarak kapatıldı", "Sözleşme sisteme girilirken; fatura bilgisi girilmedi")
@@ -115,8 +116,11 @@ def sozlesme_listesi(params: dict):
                    (SELECT min(vade) FROM sozlesme_odeme o WHERE o.sozlesme_id=s.id AND NOT o.odendi) sonraki_vade,
                    (SELECT tutar FROM sozlesme_odeme o WHERE o.sozlesme_id=s.id AND NOT o.odendi ORDER BY vade LIMIT 1) sonraki_tutar,
                    (SELECT count(*) FROM sozlesme_odeme o WHERE o.sozlesme_id=s.id AND NOT o.odendi AND o.vade < current_date) geciken,
-                   (SELECT coalesce(sum(coalesce(odenen_tutar, tutar)),0) FROM sozlesme_odeme o WHERE o.sozlesme_id=s.id AND o.odendi) odenen,
-                   (SELECT coalesce(sum(tutar),0) FROM sozlesme_odeme o WHERE o.sozlesme_id=s.id AND NOT o.odendi) kalan,
+                   (SELECT coalesce(sum(coalesce(odenen_tutar, tutar)),0) FROM sozlesme_odeme o WHERE o.sozlesme_id=s.id AND o.odendi
+                      AND coalesce(o.para_birimi, s.para_birimi)=s.para_birimi) odenen,
+                   (SELECT coalesce(sum(tutar),0) FROM sozlesme_odeme o WHERE o.sozlesme_id=s.id AND NOT o.odendi
+                      AND coalesce(o.para_birimi, s.para_birimi)=s.para_birimi) kalan,
+                   (SELECT coalesce(o.para_birimi, s.para_birimi) FROM sozlesme_odeme o WHERE o.sozlesme_id=s.id AND NOT o.odendi ORDER BY vade LIMIT 1) sonraki_pb,
                    (SELECT count(*) FROM belge b WHERE b.tablo='sozlesme' AND b.kayit_id=s.id) belge_sayisi
                  FROM sozlesme s WHERE {' AND '.join(w)} ORDER BY s.bitis NULLS LAST, s.karsi_taraf""", a)
     kalem = defaultdict(list)
@@ -180,25 +184,34 @@ def sozlesme_detay(request: Request, sid: int):
             hareket[h["odeme_id"]].append(h)
         for b in q("SELECT * FROM belge WHERE tablo='sozlesme_odeme' AND kayit_id = ANY(%s) ORDER BY yukleme", (ids,)):
             dosya[b["kayit_id"]].append(b)
-    top = {"plan": 0.0, "odenen": 0.0, "kalan": 0.0, "geciken": 0.0}
+    # Para birimine göre toplamlar (dövizli kalemler ayrı gösterilir); dövizli ödemelerin TL karşılığı ayrıca toplanır
+    top = defaultdict(lambda: {"odenen": 0.0, "kalan": 0.0, "geciken": 0.0})
+    odenen_tl = 0.0
     kalem_top = defaultdict(lambda: {"odenen": 0.0, "kalan": 0.0})
     for o in odemeler:
         o["hareketler"], o["dosyalar"] = hareket[o["id"]], dosya[o["id"]]
+        o["pb"] = o["para_birimi"] or s["para_birimi"]
+        t = top[o["pb"]]
         if o["odendi"]:
             v = float(o["odenen_tutar"] if o["odenen_tutar"] is not None else (o["tutar"] or 0))
-            top["odenen"] += v; kalem_top[o["kalem_id"]]["odenen"] += v
+            t["odenen"] += v; kalem_top[o["kalem_id"]]["odenen"] += v
+            if o["pb"] != "TL" and o["odenen_tl"] is not None:
+                odenen_tl += float(o["odenen_tl"])
         else:
             v = float(o["tutar"] or 0)
-            top["kalan"] += v; kalem_top[o["kalem_id"]]["kalan"] += v
+            t["kalan"] += v; kalem_top[o["kalem_id"]]["kalan"] += v
             if o["kalan"] < 0:
-                top["geciken"] += v
+                t["geciken"] += v
+    if not top:
+        top[s["para_birimi"]]
+    top = dict(sorted(top.items(), key=lambda x: (x[0] != s["para_birimi"], x[0])))
     for k in kalemler:
         k.update(kalem_top[k["id"]])
     yil = request.query_params.get("yil")
     yillar = sorted({o["vade"].year for o in odemeler})
     goster = [o for o in odemeler if not yil or str(o["vade"].year) == yil]
     return sayfa(request, "sozlesme_detay.html", s=s, kalemler=kalemler, odemeler=goster, tum_odeme=len(odemeler), yillar=yillar, yil=yil,
-                 top=top, belgeler=belgeler("sozlesme", sid), bugun=date.today(), aktif="sozlesmeler",
+                 top=top, odenen_tl=odenen_tl, belgeler=belgeler("sozlesme", sid), bugun=date.today(), aktif="sozlesmeler",
                  hata=request.query_params.get("hata"), tamam=request.query_params.get("tamam"))
 
 
@@ -250,7 +263,9 @@ async def sozlesme_kaydet(request: Request):
             son_vade=tarih_(alan("son_vade")[i]), odeme_gunu=int(gun) if gun.isdigit() and 1 <= int(gun) <= 31 else None,
             artis_turu=artis_turu, artis_degeri=sayi_(alan("artis_degeri")[i]) if artis_turu != "yok" else None,
             artis_ek=sayi_(alan("artis_ek")[i]) if artis_turu in sh.ENDEKSLI else None,
-            artis_tarihi=tarih_(alan("artis_tarihi")[i]) if artis_turu != "yok" else None))
+            artis_tarihi=tarih_(alan("artis_tarihi")[i]) if artis_turu != "yok" else None,
+            para_birimi=alan("para_birimi")[i] if alan("para_birimi")[i] in sh.PARA_BIRIMI else None,
+            artis_baz_kur=sayi_(alan("baz_kur")[i]) if artis_turu in sh.DOVIZLI else None))
 
     with pool.connection() as con:
         if sid:
@@ -321,9 +336,17 @@ async def sozlesme_belge(request: Request, sid: int):
 
 
 # ---------- artış ----------
+def doviz_yeniden(con, k: dict):
+    """Dövize endeksli kalemde girilmiş kurlardan oranları baştan hesaplar (bir kur düzeltilirse sonrakiler de düzelir)."""
+    rows = con.execute("SELECT id, kur FROM sozlesme_artis WHERE kalem_id=%s AND kur IS NOT NULL ORDER BY tarih", (k["id"],)).fetchall()
+    for aid, oran, acik in sh.doviz_zinciri(k["artis_baz_kur"], rows):
+        con.execute("UPDATE sozlesme_artis SET oran=%s, tutar=NULL, aciklama=%s || coalesce(' · ' || not_, '') WHERE id=%s", (oran, acik, aid))
+
+
 @router.post("/sozlesme-kalem/{kid}/artis")
 async def kalem_artis(request: Request, kid: int):
-    """Belirli bir artış tarihi için gerçekleşen oranı (endeks) ya da uygulanan artışı kaydeder ve planı yeniler."""
+    """Bir artış tarihi için gerçekleşen oranı / kuru / tutarı kaydeder ve ödenmemiş taksitleri yeniden hesaplar.
+    Plan dışı (elle) artış için herhangi bir tarih girilebilir."""
     yetki(request, "sozlesme")
     f = await request.form()
     k = q1("SELECT * FROM sozlesme_kalem WHERE id=%s", (kid,))
@@ -332,23 +355,39 @@ async def kalem_artis(request: Request, kid: int):
     t, deger = tarih_(f.get("tarih")), sayi_(f.get("deger"))
     if not t or deger is None:
         return RedirectResponse(f"/sozlesmeler/{k['sozlesme_id']}?hata=" + quote("Artış tarihi ve değeri gerekli.") + "#kalemler", 303)
-    kim = u_(request)["ad_soyad"]
-    if f.get("tip") == "tutar":
-        oran, tutar, acik = None, deger, f"+{deger:g} tutar artışı"
-    elif k["artis_turu"] in sh.ENDEKSLI and f.get("tip") != "oran":
+    kim, not_ = u_(request)["ad_soyad"], metin(f, "aciklama")
+    tip = f.get("tip") or "oran"
+    oran = tutar = kur = None
+    if tip == "kur" and k["artis_turu"] in sh.DOVIZLI:
+        kur, acik = deger, "kur"
+    elif tip == "tutar":
+        tutar, acik = deger, f"+{deger:g} tutar artışı"
+    elif tip == "endeks" and k["artis_turu"] in sh.ENDEKSLI:
         ek = float(k["artis_ek"] or 0)
-        oran, tutar = deger + ek, None
+        oran = deger + ek
         acik = f"{sh.ARTIS_TURU[k['artis_turu']]} %{deger:g}" + (f" + {ek:g} puan" if ek else "") + f" = %{oran:g}"
     else:
-        oran, tutar, acik = deger, None, f"%{deger:g} artış"
-    if metin(f, "aciklama"):
-        acik += " · " + metin(f, "aciklama")
+        oran, acik = deger, f"%{deger:g} artış (elle)"
+    acik = acik.replace(".", ",") + (f" · {not_}" if not_ and not kur else "")
     with pool.connection() as con:
-        con.execute("""INSERT INTO sozlesme_artis (kalem_id, tarih, oran, tutar, aciklama, kullanici) VALUES (%s,%s,%s,%s,%s,%s)
-                       ON CONFLICT (kalem_id, tarih) DO UPDATE SET oran=EXCLUDED.oran, tutar=EXCLUDED.tutar, aciklama=EXCLUDED.aciklama,
-                       kullanici=EXCLUDED.kullanici, zaman=now()""", (kid, t, oran, tutar, acik, kim))
+        con.execute("""INSERT INTO sozlesme_artis (kalem_id, tarih, oran, tutar, kur, aciklama, not_, kullanici) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
+                       ON CONFLICT (kalem_id, tarih) DO UPDATE SET oran=EXCLUDED.oran, tutar=EXCLUDED.tutar, kur=EXCLUDED.kur,
+                       aciklama=EXCLUDED.aciklama, not_=EXCLUDED.not_, kullanici=EXCLUDED.kullanici, zaman=now()""",
+                    (kid, t, oran, tutar, kur, acik, not_, kim))
+        if k["artis_turu"] in sh.DOVIZLI:
+            doviz_yeniden(con, k)
         plan_olustur(con, k["sozlesme_id"], False, kim)
     return RedirectResponse(f"/sozlesmeler/{k['sozlesme_id']}?tamam=" + quote(f"{k['ad']}: {t.strftime('%d.%m.%Y')} artışı kaydedildi, ödenmemiş taksitler güncellendi.") + "#kalemler", 303)
+
+
+@router.get("/kur")
+def kur_getir(request: Request, pb: str = "USD", tarih: str = ""):
+    """TCMB döviz satış kuru (JSON). Sunucu TCMB'ye ulaşamazsa kur elle girilir."""
+    yetki(request, "sozlesme")
+    r = kurmod.tcmb_kur(pb, tarih_(tarih) or date.today())
+    if not r:
+        return JSONResponse({"hata": "TCMB kuruna ulaşılamadı, kuru elle girin."}, status_code=404)
+    return JSONResponse({"kur": r[0], "tarih": r[1].isoformat()})
 
 
 @router.post("/sozlesme-artis/{aid}/sil")
@@ -359,6 +398,9 @@ def artis_sil(request: Request, aid: int):
         raise HTTPException(404)
     with pool.connection() as con:
         con.execute("DELETE FROM sozlesme_artis WHERE id=%s", (aid,))
+        k = con.execute("SELECT * FROM sozlesme_kalem WHERE id=%s", (r["kalem_id"],)).fetchone()
+        if k["artis_turu"] in sh.DOVIZLI:
+            doviz_yeniden(con, k)
         plan_olustur(con, r["sozlesme_id"], False, u_(request)["ad_soyad"])
     return RedirectResponse(f"/sozlesmeler/{r['sozlesme_id']}#kalemler", 303)
 
@@ -376,6 +418,7 @@ def odeme_ozet(d: dict) -> str:
              f"Tutar {d['odenen_tutar']:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".") if d.get("odenen_tutar") is not None else None,
              f"Fatura {d['fatura_no']}" if d.get("fatura_no") else None,
              f"Fatura tarihi {d['fatura_tarihi'].strftime('%d.%m.%Y')}" if d.get("fatura_tarihi") else None,
+             f"Kur {d['kur']}" if d.get("kur") else None, f"TL karşılığı {d['odenen_tl']}" if d.get("odenen_tl") is not None else None,
              sh.ODEME_SEKLI.get(d.get("odeme_sekli") or "", None), f"Dekont {d['dekont_no']}" if d.get("dekont_no") else None]
     return " · ".join(p for p in parca if p)
 
@@ -384,7 +427,8 @@ def odeme_bilgisi(f, varsayilan_tutar) -> dict:
     return dict(odeme_tarihi=tarih_(f.get("odeme_tarihi")) or date.today(),
                 odenen_tutar=sayi_(f.get("odenen_tutar")) if sayi_(f.get("odenen_tutar")) is not None else varsayilan_tutar,
                 fatura_no=metin(f, "fatura_no"), fatura_tarihi=tarih_(f.get("fatura_tarihi")),
-                odeme_sekli=f.get("odeme_sekli") if f.get("odeme_sekli") in sh.ODEME_SEKLI else None, dekont_no=metin(f, "dekont_no"))
+                odeme_sekli=f.get("odeme_sekli") if f.get("odeme_sekli") in sh.ODEME_SEKLI else None, dekont_no=metin(f, "dekont_no"),
+                kur=sayi_(f.get("kur")), odenen_tl=sayi_(f.get("odenen_tl")))
 
 
 async def _dosya_ekle(f, oid: int, kim: str) -> str | None:
@@ -406,8 +450,13 @@ async def odeme_ekle(request: Request, sid: int):
     kalem_id = int(f["kalem_id"]) if f.get("kalem_id") else None
     tutar = sayi_(f.get("tutar"))
     with pool.connection() as con:
-        oid = con.execute("INSERT INTO sozlesme_odeme (sozlesme_id, kalem_id, vade, tutar, aciklama) VALUES (%s,%s,%s,%s,%s) RETURNING id",
-                          (sid, kalem_id, vade, tutar, metin(f, "aciklama"))).fetchone()["id"]
+        pb = f.get("para_birimi") if f.get("para_birimi") in sh.PARA_BIRIMI else None
+        if not pb:
+            r = con.execute("""SELECT coalesce(k.para_birimi, s.para_birimi) AS pb FROM sozlesme s LEFT JOIN sozlesme_kalem k ON k.id=%s
+                               WHERE s.id=%s""", (kalem_id, sid)).fetchone()
+            pb = r["pb"] if r else "TL"
+        oid = con.execute("INSERT INTO sozlesme_odeme (sozlesme_id, kalem_id, para_birimi, vade, tutar, aciklama) VALUES (%s,%s,%s,%s,%s,%s) RETURNING id",
+                          (sid, kalem_id, pb, vade, tutar, metin(f, "aciklama"))).fetchone()["id"]
         odeme_log(con, oid, kim, "Ödeme satırı eklendi")
         if f.get("odendi") == "on":
             b = odeme_bilgisi(f, tutar)
@@ -447,7 +496,7 @@ async def odeme_ac(request: Request, oid: int):
     kim = u_(request)["ad_soyad"]
     with pool.connection() as con:
         con.execute("""UPDATE sozlesme_odeme SET odendi=false, odeme_tarihi=NULL, odenen_tutar=NULL, fatura_no=NULL, fatura_tarihi=NULL,
-                       odeme_sekli=NULL, dekont_no=NULL, kapatan=NULL, kapatma_zamani=NULL WHERE id=%s""", (oid,))
+                       odeme_sekli=NULL, kur=NULL, odenen_tl=NULL, dekont_no=NULL, kapatan=NULL, kapatma_zamani=NULL WHERE id=%s""", (oid,))
         odeme_log(con, oid, kim, "Yeniden açıldı", f"Neden: {neden} · Önceki kayıt: {odeme_ozet(o) or '—'}")
     return RedirectResponse(f"/sozlesmeler/{o['sozlesme_id']}?tamam=" + quote("Ödeme yeniden açıldı.") + f"#o{oid}", 303)
 

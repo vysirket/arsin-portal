@@ -18,7 +18,7 @@ WHERE s.durum = 'aktif' AND s.bitis IS NOT NULL AND s.bitis < current_date AND N
 ORDER BY s.bitis"""
 
 ODEME_SQL = """
-SELECT o.id, o.vade, o.tutar, o.tahmini, s.id AS sozlesme_id, s.karsi_taraf, s.para_birimi, s.odeme_yonu, o.aciklama,
+SELECT o.id, o.vade, o.tutar, o.tahmini, s.id AS sozlesme_id, s.karsi_taraf, coalesce(o.para_birimi, s.para_birimi) AS para_birimi, s.odeme_yonu, o.aciklama,
        (o.vade - current_date) AS kalan_gun
 FROM sozlesme_odeme o JOIN sozlesme s ON s.id = o.sozlesme_id
 WHERE NOT o.odendi AND s.durum = 'aktif' AND o.vade <= current_date + %s::int
@@ -30,11 +30,11 @@ def ozet(con, odeme_gun: int = 7) -> dict:
     bitis = con.execute(BITIS_SQL).fetchall()
     bitmis = con.execute(BITMIS_SQL).fetchall()
     odemeler = con.execute(ODEME_SQL, (odeme_gun,)).fetchall()
-    # Endeksli (TÜFE/ÜFE) artışlarda tarihi gelmiş ya da 30 gün içinde gelecek, gerçekleşen oranı girilmemiş olanlar
+    # Endeksli (TÜFE/ÜFE), dövize endeksli ve elle oranlı artışlarda tarihi gelmiş ya da 30 gün içinde gelecek, gerçekleşen oranı girilmemiş olanlar
     from . import sozlesme_hesap as sh
     artis = []
     for k in con.execute("""SELECT k.*, s.karsi_taraf FROM sozlesme_kalem k JOIN sozlesme s ON s.id=k.sozlesme_id
-                            WHERE s.durum='aktif' AND k.artis_turu IN ('tufe','ufe','tufe_ufe')""").fetchall():
+                            WHERE s.durum='aktif' AND k.artis_turu IN ('tufe','ufe','tufe_ufe','elle','doviz_usd','doviz_eur')""").fetchall():
         gercek = {r["tarih"]: r for r in con.execute("SELECT * FROM sozlesme_artis WHERE kalem_id=%s", (k["id"],)).fetchall()}
         son = k["son_vade"] or date.max
         for t in sh.bekleyen_endeks(k, gercek):
