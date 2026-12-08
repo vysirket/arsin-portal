@@ -315,3 +315,79 @@ Personelin {bugun} tarihi itibarıyla {kalan_once} gün yıllık izin hakkı bul
 
 İlgili yıllık izin talep formu ekte sunulmuştur. Bilgilerinize ve gereğini arz ederim.')
 ON CONFLICT (anahtar) DO NOTHING;
+
+-- ===================== v4: sözleşme kalemleri, artışlar, ödeme kapatma ayrıntıları =====================
+-- Bir sözleşmede birden çok bedel kalemi olabilir: ana sözleşme bedeli, yıllık bakım, servis, lisans...
+-- Her kalemin kendi tutarı, ödeme periyodu ve artış kuralı vardır.
+CREATE TABLE IF NOT EXISTS sozlesme_kalem (
+    id            serial PRIMARY KEY,
+    sozlesme_id   integer NOT NULL REFERENCES sozlesme(id) ON DELETE CASCADE,
+    sira          integer NOT NULL DEFAULT 0,
+    ad            text NOT NULL,
+    tur           text NOT NULL DEFAULT 'ana' CHECK (tur IN ('ana','bakim','servis','lisans','kira','diger')),
+    tutar         numeric(16,2) NOT NULL,            -- ilk dönem (artışsız) tutarı
+    periyot       text NOT NULL DEFAULT 'tek' CHECK (periyot IN ('tek','aylik','3aylik','6aylik','yillik')),
+    ilk_vade      date NOT NULL,
+    son_vade      date,                              -- boşsa sözleşme bitişi
+    odeme_gunu    integer CHECK (odeme_gunu BETWEEN 1 AND 31),
+    artis_turu    text NOT NULL DEFAULT 'yok' CHECK (artis_turu IN ('yok','oran','tutar','tufe','ufe','tufe_ufe')),
+    artis_degeri  numeric(10,2),                     -- oran: %, tutar: TL, endeks: tahmini %
+    artis_ek      numeric(6,2),                      -- endekse eklenen puan (ör. TÜFE + 2)
+    artis_tarihi  date,                              -- ilk artışın uygulanacağı tarih; sonra her yıl aynı gün
+    notlar        text
+);
+CREATE INDEX IF NOT EXISTS sozlesme_kalem_s_idx ON sozlesme_kalem (sozlesme_id);
+
+-- Endeksli kalemlerde gerçekleşen oran (ör. yıllık TÜFE) girildiğinde ya da elle artış uygulandığında
+CREATE TABLE IF NOT EXISTS sozlesme_artis (
+    id          serial PRIMARY KEY,
+    kalem_id    integer NOT NULL REFERENCES sozlesme_kalem(id) ON DELETE CASCADE,
+    tarih       date NOT NULL,                       -- artışın geçerli olduğu tarih
+    oran        numeric(10,4),                       -- % (tutar türünde NULL)
+    tutar       numeric(16,2),                       -- sabit tutar artışı
+    aciklama    text,
+    kullanici   text,
+    zaman       timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (kalem_id, tarih)
+);
+
+ALTER TABLE sozlesme_odeme ADD COLUMN IF NOT EXISTS kalem_id      integer REFERENCES sozlesme_kalem(id) ON DELETE SET NULL;
+ALTER TABLE sozlesme_odeme ADD COLUMN IF NOT EXISTS plan          boolean NOT NULL DEFAULT false;
+ALTER TABLE sozlesme_odeme ADD COLUMN IF NOT EXISTS tahmini       boolean NOT NULL DEFAULT false;
+ALTER TABLE sozlesme_odeme ADD COLUMN IF NOT EXISTS odenen_tutar  numeric(16,2);
+ALTER TABLE sozlesme_odeme ADD COLUMN IF NOT EXISTS fatura_no     text;
+ALTER TABLE sozlesme_odeme ADD COLUMN IF NOT EXISTS fatura_tarihi date;
+ALTER TABLE sozlesme_odeme ADD COLUMN IF NOT EXISTS odeme_sekli   text;
+ALTER TABLE sozlesme_odeme ADD COLUMN IF NOT EXISTS dekont_no     text;
+ALTER TABLE sozlesme_odeme ADD COLUMN IF NOT EXISTS kapatan       text;
+ALTER TABLE sozlesme_odeme ADD COLUMN IF NOT EXISTS kapatma_zamani timestamptz;
+
+CREATE TABLE IF NOT EXISTS sozlesme_odeme_hareket (
+    id         serial PRIMARY KEY,
+    odeme_id   integer NOT NULL REFERENCES sozlesme_odeme(id) ON DELETE CASCADE,
+    zaman      timestamptz NOT NULL DEFAULT now(),
+    kullanici  text,
+    islem      text NOT NULL,
+    detay      text
+);
+
+-- Belge tablosu ödeme satırlarına da (fatura/dekont) bağlanabilir
+DO $$ BEGIN
+  ALTER TABLE belge DROP CONSTRAINT IF EXISTS belge_tablo_check;
+  ALTER TABLE belge ADD CONSTRAINT belge_tablo_check CHECK (tablo IN ('izin','sozlesme','sozlesme_odeme'));
+END $$;
+ALTER TABLE belge ADD COLUMN IF NOT EXISTS tur text;   -- sözleşme belgesi türü: sozlesme / ek / fatura / diger
+
+-- v3'te tek tutar/periyotla girilmiş sözleşmeleri kaleme dönüştür (bir kez)
+INSERT INTO sozlesme_kalem (sozlesme_id, ad, tur, tutar, periyot, ilk_vade, odeme_gunu)
+SELECT s.id, 'Sözleşme bedeli', 'ana', s.odeme_tutari, s.odeme_periyodu, s.baslangic, s.odeme_gunu
+FROM sozlesme s
+WHERE s.odeme_tutari IS NOT NULL AND s.baslangic IS NOT NULL AND s.odeme_periyodu <> 'diger'
+  AND NOT EXISTS (SELECT 1 FROM sozlesme_kalem k WHERE k.sozlesme_id = s.id);
+UPDATE sozlesme_odeme o SET kalem_id = k.id, plan = (o.aciklama LIKE 'Plan%')
+FROM sozlesme_kalem k WHERE k.sozlesme_id = o.sozlesme_id AND o.kalem_id IS NULL
+  AND (SELECT count(*) FROM sozlesme_kalem k2 WHERE k2.sozlesme_id = o.sozlesme_id) = 1;
+UPDATE sozlesme_odeme SET odenen_tutar = tutar WHERE odendi AND odenen_tutar IS NULL;
+-- Plan satırının ilk planlandığı vade (elle tarihi değiştirilen taksit, plan yenilenince tekrar üretilmesin)
+ALTER TABLE sozlesme_odeme ADD COLUMN IF NOT EXISTS plan_vade date;
+UPDATE sozlesme_odeme SET plan_vade = vade WHERE plan_vade IS NULL AND kalem_id IS NOT NULL;

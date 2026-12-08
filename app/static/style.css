@@ -232,3 +232,17 @@ svg.chart .bar:hover .fill { fill: var(--accent); }
 .muted { color: var(--muted); }
 .tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 4px; background: #eceeea; color: var(--muted); }
 @media (max-width: 800px) { .balance { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+
+/* v4: sözleşme ödeme işlemleri */
+details.islem { position: relative; }
+details.islem > summary { list-style: none; display: inline-flex; }
+details.islem > summary::-webkit-details-marker, #odemeler details > summary::-webkit-details-marker { display: none; }
+#odemeler details > summary { list-style: none; }
+.islem-panel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 50; width: min(720px, 94vw);
+  max-height: 86vh; overflow: auto; background: #fff; border-radius: 12px; padding: 8px 20px 18px; box-shadow: 0 20px 60px rgba(20,40,30,.3);
+  white-space: normal; text-align: left; }
+details.islem[open] > summary::before { content: ""; position: fixed; inset: 0; background: rgba(20,30,25,.35); z-index: 49; cursor: default; }
+.islem-panel .kapat-x { position: sticky; top: 0; float: right; margin-top: 8px; }
+.islem-panel h3 { font-size: 13px; margin: 14px 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.odeme-form { grid-template-columns: repeat(3, minmax(0,1fr)); }
+.kalem.card { padding: 14px 16px; }

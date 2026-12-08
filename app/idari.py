@@ -9,6 +9,7 @@ from datetime import date, timedelta
 from urllib.parse import quote
 
 import bcrypt
+from jinja2 import Undefined
 from fastapi import APIRouter, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
@@ -26,12 +27,9 @@ AZAMI_BOYUT = 25 * 1024 * 1024
 IZIN_TURLERI = {"yillik": "Yıllık izin", "mazeret": "Mazeret izni", "ucretsiz": "Ücretsiz izin", "raporlu": "Raporlu", "diger": "Diğer"}
 IZIN_DURUM = {"birim": "Birim sorumlusu onayında", "asistan": "Yönetici asistanında", "mudur": "Müdür onayında",
               "onaylandi": "Onaylandı", "reddedildi": "Reddedildi", "iptal": "İptal edildi"}
-TARAF_TURU = {"tedarikci": "Tedarikçi / hizmet alımı", "kurum": "Kurum / kamu", "firma": "OSB firması"}
-PERIYOT = {"aylik": "Aylık", "3aylik": "3 aylık", "6aylik": "6 aylık", "yillik": "Yıllık", "tek": "Tek seferlik", "diger": "Düzensiz"}
-PERIYOT_AY = {"aylik": 1, "3aylik": 3, "6aylik": 6, "yillik": 12}
 
-tpl.env.globals.update(IZIN_TURLERI=IZIN_TURLERI, IZIN_DURUM=IZIN_DURUM, TARAF_TURU=TARAF_TURU, PERIYOT=PERIYOT)
-tpl.env.filters["gun"] = lambda v: ("" if v is None else (f"{float(v):g}".replace(".", ",")))
+tpl.env.globals.update(IZIN_TURLERI=IZIN_TURLERI, IZIN_DURUM=IZIN_DURUM)
+tpl.env.filters["gun"] = lambda v: ("" if v is None or isinstance(v, Undefined) else (f"{float(v):g}".replace(".", ",")))
 
 
 # ---------- yardımcılar ----------
@@ -62,7 +60,15 @@ def tarih_(v) -> date | None:
 
 
 def sayi_(v):
-    v = (v or "").strip().replace(".", "").replace(",", ".") if isinstance(v, str) else v
+    """'1.250.000,50' / '1250000,5' / '1250000.50' / '12.5' → float."""
+    if isinstance(v, str):
+        v = v.strip().replace(" ", "").replace("₺", "").replace("TL", "")
+        if "," in v:
+            v = v.replace(".", "").replace(",", ".")
+        elif v.count(".") == 1 and len(v.split(".")[1]) <= 2:
+            pass
+        else:
+            v = v.replace(".", "")
     try:
         return float(v) if v not in (None, "") else None
     except ValueError:
@@ -89,7 +95,7 @@ def hareket(con, izin_id: int, kim: str, islem: str, not_: str | None = None):
     con.execute("INSERT INTO izin_hareket (izin_id, kullanici, islem, not_) VALUES (%s,%s,%s,%s)", (izin_id, kim, islem, not_ or None))
 
 
-def belge_kaydet(tablo: str, kayit_id: int, dosya: UploadFile, aciklama: str | None, kim: str) -> str | None:
+def belge_kaydet(tablo: str, kayit_id: int, dosya: UploadFile, aciklama: str | None, kim: str, tur: str | None = None) -> str | None:
     if not dosya or not dosya.filename:
         return "Dosya seçilmedi."
     uzanti = os.path.splitext(dosya.filename)[1].lower()
@@ -104,8 +110,8 @@ def belge_kaydet(tablo: str, kayit_id: int, dosya: UploadFile, aciklama: str | N
     with open(os.path.join(BELGE_DIZINI, yol), "wb") as f:
         f.write(icerik)
     with pool.connection() as con:
-        con.execute("INSERT INTO belge (tablo, kayit_id, dosya_adi, yol, boyut, aciklama, yukleyen) VALUES (%s,%s,%s,%s,%s,%s,%s)",
-                    (tablo, kayit_id, os.path.basename(dosya.filename)[:200], yol, len(icerik), aciklama or None, kim))
+        con.execute("INSERT INTO belge (tablo, kayit_id, dosya_adi, yol, boyut, aciklama, yukleyen, tur) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+                    (tablo, kayit_id, os.path.basename(dosya.filename)[:200], yol, len(icerik), aciklama or None, kim, tur))
     return None
 
 
@@ -351,7 +357,8 @@ def belge_indir(request: Request, bid: int):
     tam = os.path.realpath(os.path.join(BELGE_DIZINI, b["yol"]))
     if not tam.startswith(os.path.realpath(BELGE_DIZINI)) or not os.path.exists(tam):
         raise HTTPException(404, "Dosya bulunamadı.")
-    return FileResponse(tam, filename=b["dosya_adi"])
+    goster = request.query_params.get("goster") == "1" and os.path.splitext(tam)[1].lower() in (".pdf", ".jpg", ".jpeg", ".png")
+    return FileResponse(tam, filename=b["dosya_adi"], content_disposition_type="inline" if goster else "attachment")
 
 
 @router.post("/belge/{bid}/sil")
@@ -365,7 +372,12 @@ def belge_sil(request: Request, bid: int):
         os.remove(tam)
     with pool.connection() as con:
         con.execute("DELETE FROM belge WHERE id=%s", (bid,))
-    return RedirectResponse(f"/izin/{b['kayit_id']}" if b["tablo"] == "izin" else f"/sozlesmeler/{b['kayit_id']}#belgeler", 303)
+    if b["tablo"] == "izin":
+        return RedirectResponse(f"/izin/{b['kayit_id']}#belgeler", 303)
+    if b["tablo"] == "sozlesme_odeme":
+        o = q1("SELECT sozlesme_id FROM sozlesme_odeme WHERE id=%s", (b["kayit_id"],))
+        return RedirectResponse(f"/sozlesmeler/{o['sozlesme_id'] if o else ''}#odemeler", 303)
+    return RedirectResponse(f"/sozlesmeler/{b['kayit_id']}#belgeler", 303)
 
 
 # ================= PERSONEL =================
@@ -498,230 +510,6 @@ def tatil_sil(request: Request, t: str):
     return RedirectResponse("/tatiller", 303)
 
 
-# ================= SÖZLEŞMELER =================
-def sozlesme_durum(s: dict) -> tuple[str, str]:
-    if s["durum"] != "aktif":
-        return ("Feshedildi" if s["durum"] == "feshedildi" else "Tamamlandı"), "kapali"
-    if s["bitis"] and s["bitis"] < date.today():
-        return ("Süresi doldu" + (" (otomatik yenilenir)" if s["otomatik_yenileme"] else "")), ("uyari" if s["otomatik_yenileme"] else "kotu")
-    if s["bitis"] and (s["bitis"] - date.today()).days <= s["hatirlatma_gun"]:
-        return f"{(s['bitis'] - date.today()).days} gün kaldı", "uyari"
-    return "Aktif", "iyi"
-
-
-def hatirlatmalar():
-    with pool.connection() as con:
-        return hatirlatma.ozet(con)
-
-
-def sozlesme_listesi(params: dict):
-    w, a = ["true"], []
-    if params.get("ara"):
-        t = f"%{params['ara'].strip()}%"
-        w.append("(s.karsi_taraf ILIKE %s OR coalesce(s.hizmet_turu,'') ILIKE %s OR coalesce(s.konu,'') ILIKE %s OR coalesce(s.sozlesme_no,'') ILIKE %s)")
-        a += [t] * 4
-    if params.get("tur") in TARAF_TURU:
-        w.append("s.taraf_turu=%s"); a.append(params["tur"])
-    d = params.get("durum") or "aktif"
-    if d == "aktif":
-        w.append("s.durum='aktif'")
-    elif d == "yaklasan":
-        w.append("s.durum='aktif' AND s.bitis IS NOT NULL AND s.bitis - current_date <= s.hatirlatma_gun")
-    elif d == "kapali":
-        w.append("s.durum<>'aktif'")
-    rows = q(f"""SELECT s.*, f.unvan AS firma_unvan,
-                        (SELECT min(vade) FROM sozlesme_odeme o WHERE o.sozlesme_id=s.id AND NOT o.odendi) sonraki_vade,
-                        (SELECT count(*) FROM sozlesme_odeme o WHERE o.sozlesme_id=s.id AND NOT o.odendi AND o.vade < current_date) geciken,
-                        (SELECT count(*) FROM belge b WHERE b.tablo='sozlesme' AND b.kayit_id=s.id) belge_sayisi
-                 FROM sozlesme s LEFT JOIN firma f ON f.id=s.firma_id WHERE {' AND '.join(w)}
-                 ORDER BY s.bitis NULLS LAST, s.karsi_taraf""", a)
-    for r in rows:
-        r["durum_ad"], r["durum_sinif"] = sozlesme_durum(r)
-    return rows
-
-
-@router.get("/sozlesmeler", response_class=HTMLResponse)
-def sozlesmeler(request: Request):
-    yetki(request, "sozlesme")
-    params = dict(request.query_params)
-    return sayfa(request, "sozlesmeler.html", rows=sozlesme_listesi(params), f=params, h=hatirlatmalar(), aktif="sozlesmeler")
-
-
-@router.get("/sozlesmeler/excel")
-def sozlesmeler_excel(request: Request):
-    yetki(request, "sozlesme")
-    rows = sozlesme_listesi(dict(request.query_params))
-    for r in rows:
-        r["taraf"] = TARAF_TURU[r["taraf_turu"]]
-        r["periyot"] = PERIYOT[r["odeme_periyodu"]]
-    kol = [("karsi_taraf", "Kurum / Firma", 34), ("taraf", "Tür", 20), ("hizmet_turu", "Hizmet Türü", 24), ("sozlesme_no", "Sözleşme No", 14),
-           ("baslangic", "Başlangıç", 12), ("bitis", "Bitiş", 12), ("bedel", "Sözleşme Bedeli", 16), ("para_birimi", "PB", 5),
-           ("periyot", "Ödeme Periyodu", 14), ("odeme_tutari", "Ödeme Tutarı", 14), ("sonraki_vade", "Sonraki Vade", 12),
-           ("geciken", "Geciken Ödeme", 12), ("durum_ad", "Durum", 18), ("sorumlu", "Sorumlu", 18)]
-    return excel("Sözleşmeler", kol, rows, "arsin-osb-sozlesmeler.xlsx")
-
-
-@router.get("/sozlesmeler/yeni", response_class=HTMLResponse)
-def sozlesme_yeni(request: Request):
-    yetki(request, "sozlesme")
-    return sayfa(request, "sozlesme_duzenle.html", s={"taraf_turu": "tedarikci", "para_birimi": "TL", "odeme_periyodu": "aylik",
-                                                     "hatirlatma_gun": 30, "durum": "aktif", "odeme_yonu": "odeme"},
-                 firmalar=q("SELECT id, unvan FROM firma ORDER BY unvan"), aktif="sozlesmeler")
-
-
-@router.get("/sozlesmeler/{sid}", response_class=HTMLResponse)
-def sozlesme_detay(request: Request, sid: int):
-    yetki(request, "sozlesme")
-    s = q1("SELECT s.*, f.unvan AS firma_unvan FROM sozlesme s LEFT JOIN firma f ON f.id=s.firma_id WHERE s.id=%s", (sid,))
-    if not s:
-        raise HTTPException(404, "Sözleşme bulunamadı.")
-    s["durum_ad"], s["durum_sinif"] = sozlesme_durum(s)
-    odemeler = q("SELECT *, (vade - current_date) AS kalan FROM sozlesme_odeme WHERE sozlesme_id=%s ORDER BY vade", (sid,))
-    top = {"plan": sum(float(o["tutar"] or 0) for o in odemeler), "odenen": sum(float(o["tutar"] or 0) for o in odemeler if o["odendi"])}
-    return sayfa(request, "sozlesme_detay.html", s=s, odemeler=odemeler, top=top, belgeler=belgeler("sozlesme", sid), bugun=date.today(),
-                 aktif="sozlesmeler", hata=request.query_params.get("hata"), tamam=request.query_params.get("tamam"))
-
-
-@router.get("/sozlesmeler/{sid}/duzenle", response_class=HTMLResponse)
-def sozlesme_duzenle(request: Request, sid: int):
-    yetki(request, "sozlesme")
-    s = q1("SELECT * FROM sozlesme WHERE id=%s", (sid,))
-    if not s:
-        raise HTTPException(404)
-    return sayfa(request, "sozlesme_duzenle.html", s=s, firmalar=q("SELECT id, unvan FROM firma ORDER BY unvan"), aktif="sozlesmeler")
-
-
-@router.post("/sozlesmeler/kaydet")
-async def sozlesme_kaydet(request: Request):
-    yetki(request, "sozlesme")
-    f = await request.form()
-    sid = int(f["id"]) if f.get("id") else None
-    metin = lambda k: (f.get(k) or "").strip() or None  # noqa: E731
-    gun = (f.get("odeme_gunu") or "").strip()
-    v = dict(taraf_turu=f.get("taraf_turu") if f.get("taraf_turu") in TARAF_TURU else "tedarikci",
-             firma_id=int(f["firma_id"]) if f.get("firma_id") else None, karsi_taraf=metin("karsi_taraf"), hizmet_turu=metin("hizmet_turu"),
-             konu=metin("konu"), sozlesme_no=metin("sozlesme_no"), baslangic=tarih_(f.get("baslangic")), bitis=tarih_(f.get("bitis")),
-             otomatik_yenileme=f.get("otomatik_yenileme") == "on", bedel=sayi_(f.get("bedel")), para_birimi=f.get("para_birimi") or "TL",
-             kdv_dahil=f.get("kdv_dahil") == "on", odeme_yonu=f.get("odeme_yonu") if f.get("odeme_yonu") in ("odeme", "tahsilat") else "odeme",
-             odeme_periyodu=f.get("odeme_periyodu") if f.get("odeme_periyodu") in PERIYOT else "aylik",
-             odeme_tutari=sayi_(f.get("odeme_tutari")), odeme_gunu=int(gun) if gun.isdigit() and 1 <= int(gun) <= 31 else None,
-             teminat_tutari=sayi_(f.get("teminat_tutari")), teminat_iade=f.get("teminat_iade") == "on", sorumlu=metin("sorumlu"),
-             hatirlatma_gun=int(f.get("hatirlatma_gun") or 30), durum=f.get("durum") if f.get("durum") in ("aktif", "feshedildi", "tamamlandi") else "aktif",
-             notlar=metin("notlar"), guncelleyen=u_(request)["ad_soyad"])
-    if v["firma_id"] and not v["karsi_taraf"]:
-        v["karsi_taraf"] = (q1("SELECT unvan FROM firma WHERE id=%s", (v["firma_id"],)) or {}).get("unvan")
-    if not v["karsi_taraf"]:
-        return RedirectResponse(f"/sozlesmeler/{sid}/duzenle" if sid else "/sozlesmeler/yeni", 303)
-    with pool.connection() as con:
-        if sid:
-            con.execute(f"UPDATE sozlesme SET {', '.join(f'{k}=%s' for k in v)} WHERE id=%s", [*v.values(), sid])
-        else:
-            sid = con.execute(f"INSERT INTO sozlesme ({', '.join(v)}) VALUES ({', '.join(['%s'] * len(v))}) RETURNING id", list(v.values())).fetchone()["id"]
-            if v["odeme_periyodu"] != "diger" and v["baslangic"] and v["odeme_tutari"]:
-                odeme_plani_olustur(con, sid, f.get("gecmis_odendi") == "on")
-    return RedirectResponse(f"/sozlesmeler/{sid}?tamam=" + quote("Kaydedildi."), 303)
-
-
-def ay_ekle(d: date, n: int, gun: int | None = None) -> date:
-    y, m = divmod(d.month - 1 + n, 12)
-    yil, ay = d.year + y, m + 1
-    son = (date(yil + (ay == 12), ay % 12 + 1, 1) - timedelta(days=1)).day
-    return date(yil, ay, min(gun or d.day, son))
-
-
-def odeme_plani_olustur(con, sid: int, gecmis_odendi: bool = False) -> int:
-    """Ödenmemiş planlı ödemeleri silip sözleşme süresi boyunca yeniden üretir."""
-    s = con.execute("SELECT * FROM sozlesme WHERE id=%s", (sid,)).fetchone()
-    if not s["baslangic"] or s["odeme_periyodu"] == "diger":
-        return 0
-    con.execute("DELETE FROM sozlesme_odeme WHERE sozlesme_id=%s AND NOT odendi AND coalesce(aciklama,'') LIKE 'Plan%%'", (sid,))
-    odenmis = {r["vade"] for r in con.execute("SELECT vade FROM sozlesme_odeme WHERE sozlesme_id=%s", (sid,)).fetchall()}
-    tarihler = []
-    if s["odeme_periyodu"] == "tek":
-        tarihler = [s["baslangic"]]
-    else:
-        adim, bitis = PERIYOT_AY[s["odeme_periyodu"]], s["bitis"] or ay_ekle(s["baslangic"], 12)
-        ilk = ay_ekle(s["baslangic"], 0, s["odeme_gunu"])
-        if ilk < s["baslangic"]:
-            ilk = ay_ekle(ilk, 1, s["odeme_gunu"])
-        n = 0
-        while True:
-            t = ay_ekle(ilk, adim * n, s["odeme_gunu"] or ilk.day)
-            if t > bitis or n > 600:
-                break
-            tarihler.append(t)
-            n += 1
-    sayac = 0
-    for i, t in enumerate(tarihler, 1):
-        if t in odenmis:
-            continue
-        gecmis = gecmis_odendi and t < date.today()
-        con.execute("INSERT INTO sozlesme_odeme (sozlesme_id, vade, tutar, aciklama, odendi, odeme_tarihi) VALUES (%s,%s,%s,%s,%s,%s)",
-                    (sid, t, s["odeme_tutari"], f"Plan {i}/{len(tarihler)}", gecmis, t if gecmis else None))
-        sayac += 1
-    return sayac
-
-
-@router.post("/sozlesmeler/{sid}/plan")
-async def sozlesme_plan(request: Request, sid: int):
-    yetki(request, "sozlesme")
-    f = await request.form()
-    with pool.connection() as con:
-        n = odeme_plani_olustur(con, sid, f.get("gecmis_odendi") == "on")
-    return RedirectResponse(f"/sozlesmeler/{sid}?tamam=" + quote(f"Ödeme planı oluşturuldu ({n} taksit).") + "#odemeler", 303)
-
-
-@router.post("/sozlesmeler/{sid}/odeme")
-async def sozlesme_odeme_ekle(request: Request, sid: int):
-    yetki(request, "sozlesme")
-    f = await request.form()
-    vade = tarih_(f.get("vade"))
-    if vade:
-        with pool.connection() as con:
-            con.execute("INSERT INTO sozlesme_odeme (sozlesme_id, vade, tutar, aciklama) VALUES (%s,%s,%s,%s)",
-                        (sid, vade, sayi_(f.get("tutar")), (f.get("aciklama") or "").strip() or None))
-    return RedirectResponse(f"/sozlesmeler/{sid}#odemeler", 303)
-
-
-@router.post("/sozlesme-odeme/{oid}/durum")
-async def sozlesme_odeme_durum(request: Request, oid: int):
-    yetki(request, "sozlesme")
-    f = await request.form()
-    o = q1("SELECT * FROM sozlesme_odeme WHERE id=%s", (oid,))
-    if not o:
-        raise HTTPException(404)
-    with pool.connection() as con:
-        if f.get("islem") == "sil":
-            con.execute("DELETE FROM sozlesme_odeme WHERE id=%s", (oid,))
-        elif o["odendi"]:
-            con.execute("UPDATE sozlesme_odeme SET odendi=false, odeme_tarihi=NULL WHERE id=%s", (oid,))
-        else:
-            con.execute("UPDATE sozlesme_odeme SET odendi=true, odeme_tarihi=%s, tutar=coalesce(%s, tutar) WHERE id=%s",
-                        (tarih_(f.get("odeme_tarihi")) or date.today(), sayi_(f.get("tutar")), oid))
-    return RedirectResponse(f"/sozlesmeler/{o['sozlesme_id']}#odemeler", 303)
-
-
-@router.post("/sozlesmeler/{sid}/belge")
-async def sozlesme_belge(request: Request, sid: int):
-    yetki(request, "sozlesme")
-    f = await request.form()
-    hata = belge_kaydet("sozlesme", sid, f.get("dosya"), f.get("aciklama"), u_(request)["ad_soyad"])
-    return RedirectResponse(f"/sozlesmeler/{sid}?" + (("hata=" + quote(hata)) if hata else ("tamam=" + quote("Belge yüklendi."))) + "#belgeler", 303)
-
-
-@router.post("/sozlesmeler/{sid}/sil")
-def sozlesme_sil(request: Request, sid: int):
-    yetki(request, "yonetici")
-    for b in belgeler("sozlesme", sid):
-        tam = os.path.join(BELGE_DIZINI, b["yol"])
-        if os.path.exists(tam):
-            os.remove(tam)
-    with pool.connection() as con:
-        con.execute("DELETE FROM belge WHERE tablo='sozlesme' AND kayit_id=%s", (sid,))
-        con.execute("DELETE FROM sozlesme WHERE id=%s", (sid,))
-    return RedirectResponse("/sozlesmeler", 303)
-
-
 # ================= KULLANICILAR VE AYARLAR =================
 ROLLER = {"yonetici": "Yönetici (her şey)", "personel": "Portal – düzenleyebilir", "salt_okuma": "Portal – yalnız görüntüler",
           "calisan": "Portal yok (yalnız kendi izinleri)"}
@@ -840,5 +628,6 @@ def idari_ozet(y: dict, u: dict) -> dict:
         o["izinde"] = q("""SELECT p.ad_soyad, i.bitis, i.tur FROM izin i JOIN personel p ON p.id=i.personel_id WHERE i.durum='onaylandi'
                            AND i.baslangic <= current_date AND coalesce(i.bitis, i.baslangic) >= current_date ORDER BY p.ad_soyad""")
     if y.get("sozlesme"):
-        o["h"] = hatirlatmalar()
+        with pool.connection() as con:
+            o["h"] = hatirlatma.ozet(con)
     return o

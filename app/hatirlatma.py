@@ -18,7 +18,7 @@ WHERE s.durum = 'aktif' AND s.bitis IS NOT NULL AND s.bitis < current_date AND N
 ORDER BY s.bitis"""
 
 ODEME_SQL = """
-SELECT o.id, o.vade, o.tutar, s.id AS sozlesme_id, s.karsi_taraf, s.para_birimi, s.odeme_yonu,
+SELECT o.id, o.vade, o.tutar, o.tahmini, s.id AS sozlesme_id, s.karsi_taraf, s.para_birimi, s.odeme_yonu, o.aciklama,
        (o.vade - current_date) AS kalan_gun
 FROM sozlesme_odeme o JOIN sozlesme s ON s.id = o.sozlesme_id
 WHERE NOT o.odendi AND s.durum = 'aktif' AND o.vade <= current_date + %s::int
@@ -30,7 +30,19 @@ def ozet(con, odeme_gun: int = 7) -> dict:
     bitis = con.execute(BITIS_SQL).fetchall()
     bitmis = con.execute(BITMIS_SQL).fetchall()
     odemeler = con.execute(ODEME_SQL, (odeme_gun,)).fetchall()
+    # Endeksli (TÜFE/ÜFE) artışlarda tarihi gelmiş ya da 30 gün içinde gelecek, gerçekleşen oranı girilmemiş olanlar
+    from . import sozlesme_hesap as sh
+    artis = []
+    for k in con.execute("""SELECT k.*, s.karsi_taraf FROM sozlesme_kalem k JOIN sozlesme s ON s.id=k.sozlesme_id
+                            WHERE s.durum='aktif' AND k.artis_turu IN ('tufe','ufe','tufe_ufe')""").fetchall():
+        gercek = {r["tarih"]: r for r in con.execute("SELECT * FROM sozlesme_artis WHERE kalem_id=%s", (k["id"],)).fetchall()}
+        son = k["son_vade"] or date.max
+        for t in sh.bekleyen_endeks(k, gercek):
+            if t <= son:
+                artis.append({"sozlesme_id": k["sozlesme_id"], "karsi_taraf": k["karsi_taraf"], "kalem": k["ad"], "tarih": t,
+                              "endeks": sh.ARTIS_TURU[k["artis_turu"]]})
     return {
+        "artis_bekleyen": sorted(artis, key=lambda x: x["tarih"]),
         "yaklasan_bitis": bitis,
         "suresi_dolan": bitmis,
         "geciken_odeme": [o for o in odemeler if o["kalan_gun"] < 0],
@@ -59,6 +71,9 @@ def eposta_metni(o: dict, portal_url: str = "") -> str | None:
     if o["suresi_dolan"]:
         satir.append("\nSÜRESİ DOLMUŞ, KAPATILMAMIŞ SÖZLEŞMELER")
         satir += [f"  - {x['karsi_taraf']}: {t(x['bitis'])} tarihinde bitti" for x in o["suresi_dolan"]]
+    if o.get("artis_bekleyen"):
+        satir.append("\nORANI GİRİLMESİ GEREKEN ENDEKS ARTIŞLARI")
+        satir += [f"  - {x['karsi_taraf']} / {x['kalem']}: {t(x['tarih'])} ({x['endeks']})" for x in o["artis_bekleyen"]]
     if not satir:
         return None
     if portal_url:

@@ -846,3 +846,5 @@ def egitim_sil(request: Request, eid: int):
 from . import idari  # noqa: E402  (main içindeki yardımcıları kullanır)
 
 app.include_router(idari.router)
+from . import sozlesme  # noqa: E402
+app.include_router(sozlesme.router)

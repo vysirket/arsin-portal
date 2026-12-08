@@ -1,71 +1,169 @@
 {% extends "base.html" %}
 {% block title %}{{ s.karsi_taraf }} – Sözleşme{% endblock %}
+{% macro odeme_formu(o, baslik) %}
+<form method="post" action="/sozlesme-odeme/{{ o.id }}/kapat" enctype="multipart/form-data" class="form-grid odeme-form">
+  <label class="f">Ödeme tarihi<input type="date" name="odeme_tarihi" value="{{ (o.odeme_tarihi or bugun).isoformat() }}" required></label>
+  <label class="f">Ödenen tutar<input type="text" inputmode="decimal" name="odenen_tutar" value="{{ (o.odenen_tutar if o.odenen_tutar is not none else o.tutar)|tl }}"></label>
+  <label class="f">Ödeme şekli<select name="odeme_sekli"><option value="">—</option>{% for k, v in ODEME_SEKLI.items() %}<option value="{{ k }}" {{ 'selected' if o.odeme_sekli==k }}>{{ v }}</option>{% endfor %}</select></label>
+  <label class="f">Fatura no<input type="text" name="fatura_no" value="{{ o.fatura_no or '' }}"></label>
+  <label class="f">Fatura tarihi<input type="date" name="fatura_tarihi" value="{{ o.fatura_tarihi or '' }}"></label>
+  <label class="f">Dekont / işlem no<input type="text" name="dekont_no" value="{{ o.dekont_no or '' }}"></label>
+  <label class="f w2">Not<input type="text" name="not"></label>
+  <label class="f">Fatura / dekont dosyası<input type="file" name="dosya" accept=".pdf,.jpg,.jpeg,.png"></label>
+  <div><button class="btn pri sm">{{ baslik }}</button></div>
+</form>
+{% endmacro %}
 {% block icerik %}
 <div class="head">
   <div><div class="small"><a href="/sozlesmeler">← Sözleşmeler</a></div>
     <h1 style="margin-top:6px">{{ s.karsi_taraf }}</h1>
-    <p>{{ s.hizmet_turu or 'Hizmet türü belirtilmemiş' }} · <span class="pill {{ s.durum_sinif }}">{{ s.durum_ad }}</span></p></div>
+    <p>{{ s.hizmet_turu or 'Hizmet türü belirtilmemiş' }}{% if s.sozlesme_no %} · No {{ s.sozlesme_no }}{% endif %} ·
+      {{ s.baslangic|tarih or '—' }} – {{ s.bitis|tarih if s.bitis else 'süresiz' }} · <span class="pill {{ s.durum_sinif }}">{{ s.durum_ad }}</span></p></div>
   <div class="actions"><a class="btn" href="/sozlesmeler/{{ s.id }}/duzenle">Düzenle</a>
-    {% if yetki.yonetici %}<form method="post" action="/sozlesmeler/{{ s.id }}/sil" onsubmit="return confirm('Sözleşme, ödemeleri ve belgeleriyle birlikte silinsin mi?')"><button class="btn danger">Sil</button></form>{% endif %}</div>
+    {% if yetki.yonetici %}<form method="post" action="/sozlesmeler/{{ s.id }}/sil" onsubmit="return confirm('Sözleşme; kalemleri, ödemeleri ve belgeleriyle birlikte silinsin mi?')"><button class="btn danger">Sil</button></form>{% endif %}</div>
 </div>
-<div class="grid g-main">
-  <div class="stack">
-    <div class="card"><h2>Sözleşme bilgileri</h2>
-      <dl class="kv">
-        <dt>Karşı taraf</dt><dd>{{ s.karsi_taraf }} <span class="small">({{ TARAF_TURU[s.taraf_turu] }})</span>{% if s.firma_id %} · <a href="/firmalar/{{ s.firma_id }}">firma kartı</a>{% endif %}</dd>
-        <dt>Hizmet türü</dt><dd>{{ s.hizmet_turu or '—' }}</dd>
-        {% if s.konu %}<dt>Konu</dt><dd>{{ s.konu }}</dd>{% endif %}
-        <dt>Sözleşme no</dt><dd>{{ s.sozlesme_no or '—' }}</dd>
-        <dt>Başlangıç – bitiş</dt><dd>{{ s.baslangic|tarih or '—' }} – {{ s.bitis|tarih if s.bitis else 'süresiz' }}{% if s.otomatik_yenileme %} · otomatik yenilenir{% endif %}</dd>
-        <dt>Sözleşme bedeli</dt><dd>{{ (s.bedel|sayi(2) ~ ' ' ~ s.para_birimi) if s.bedel else '—' }}{% if s.bedel %} {{ '(KDV dahil)' if s.kdv_dahil else '(KDV hariç)' }}{% endif %}</dd>
-        <dt>Ödeme</dt><dd>{{ PERIYOT[s.odeme_periyodu] }}{% if s.odeme_tutari %} · {{ s.odeme_tutari|sayi(2) }} {{ s.para_birimi }}{% endif %}{% if s.odeme_gunu %} · her dönemin {{ s.odeme_gunu }}. günü{% endif %}
-          · {{ 'OSB öder' if s.odeme_yonu=='odeme' else 'OSB tahsil eder' }}</dd>
-        {% if s.teminat_tutari %}<dt>Teminat</dt><dd>{{ s.teminat_tutari|sayi(2) }} {{ s.para_birimi }}{{ ' · iade edildi' if s.teminat_iade }}</dd>{% endif %}
-        <dt>Sorumlu</dt><dd>{{ s.sorumlu or '—' }}</dd>
-        <dt>Hatırlatma</dt><dd>Bitişten {{ s.hatirlatma_gun }} gün önce</dd>
-        {% if s.notlar %}<dt>Notlar</dt><dd>{{ s.notlar }}</dd>{% endif %}
-        <dt>Son güncelleyen</dt><dd class="small">{{ s.guncelleyen or '' }}</dd>
-      </dl></div>
 
-    <div class="card" id="odemeler"><h2>Ödeme planı ve durumu</h2>
-      <p class="small" style="margin-top:-6px">Planlanan {{ top.plan|sayi(2) }} · ödenen {{ top.odenen|sayi(2) }} · kalan {{ (top.plan - top.odenen)|sayi(2) }} {{ s.para_birimi }}</p>
-      <div class="tw" style="border:0"><table class="t">
-        <thead><tr><th>Vade</th><th class="n">Tutar</th><th>Açıklama</th><th>Durum</th><th></th></tr></thead>
-        <tbody>{% for o in odemeler %}<tr>
-          <td class="nw">{{ o.vade|tarih }}</td><td class="n">{{ o.tutar|sayi(2) if o.tutar }}</td><td class="small">{{ o.aciklama or '' }}</td>
-          <td>{% if o.odendi %}<span class="pill iyi">Ödendi {{ o.odeme_tarihi|tarih }}</span>
-              {% elif o.kalan < 0 %}<span class="pill kotu">{{ -o.kalan }} gün gecikti</span>
-              {% elif o.kalan <= 7 %}<span class="pill uyari">{{ 'Bugün' if o.kalan == 0 else '%s gün kaldı'|format(o.kalan) }}</span>
-              {% else %}<span class="pill kapali">Bekliyor</span>{% endif %}</td>
-          <td class="nw"><form method="post" action="/sozlesme-odeme/{{ o.id }}/durum" class="inline-form">
-              {% if not o.odendi %}<input type="date" name="odeme_tarihi" value="{{ bugun.isoformat() }}" style="width:130px">{% endif %}
-              <button class="btn sm {{ '' if o.odendi else 'pri' }}">{{ 'Geri al' if o.odendi else 'Ödendi' }}</button>
-              <button class="btn sm danger" name="islem" value="sil" onclick="return confirm('Satır silinsin mi?')">×</button></form></td>
-        </tr>{% else %}<tr><td colspan="5" class="sub">Ödeme satırı yok.</td></tr>{% endfor %}</tbody>
-      </table></div>
-      <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;align-items:end">
-        <form method="post" action="/sozlesmeler/{{ s.id }}/odeme" class="inline-form">
-          <input type="date" name="vade" required><input type="text" name="tutar" placeholder="Tutar" style="width:110px">
-          <input type="text" name="aciklama" placeholder="Açıklama"><button class="btn">+ Ödeme ekle</button></form>
-        {% if s.odeme_periyodu not in ['diger'] and s.baslangic %}
-        <form method="post" action="/sozlesmeler/{{ s.id }}/plan" class="inline-form" onsubmit="return confirm('Ödenmemiş planlı satırlar silinip sözleşme süresine göre yeniden oluşturulsun mu?')">
-          <label class="cb small"><input type="checkbox" name="gecmis_odendi"> geçmiş taksitler ödendi</label>
-          <button class="btn">Planı yeniden oluştur</button></form>{% endif %}
-      </div>
+<div class="grid g4">
+  <div class="card kpi"><div class="l">Toplam sözleşme bedeli</div><div class="v">{{ s.bedel|tl if s.bedel else '—' }}</div><div class="s">{{ s.para_birimi }} · {{ 'KDV dahil' if s.kdv_dahil else 'KDV hariç' }}</div></div>
+  <div class="card kpi"><div class="l">{{ 'Ödenen' if s.odeme_yonu=='odeme' else 'Tahsil edilen' }}</div><div class="v">{{ top.odenen|tl }}</div><div class="s">{{ s.para_birimi }}</div></div>
+  <div class="card kpi"><div class="l">Kalan (planlı)</div><div class="v">{{ top.kalan|tl }}</div><div class="s">{{ s.para_birimi }}</div></div>
+  <div class="card kpi"><div class="l">Vadesi geçmiş</div><div class="v" style="color:{{ 'var(--bad)' if top.geciken else 'inherit' }}">{{ top.geciken|tl }}</div><div class="s">{{ s.para_birimi }}</div></div>
+</div>
+
+<div class="card" id="kalemler" style="margin-top:16px"><h2>Bedel kalemleri ve artışlar</h2>
+  {% for k in kalemler %}
+  <div style="padding:12px 0;border-bottom:1px solid var(--line)">
+    <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+      <div><b>{{ k.ad }}</b> <span class="tag">{{ KALEM_TURU[k.tur] }}</span>
+        <div class="small">{{ KALEM_PERIYOT[k.periyot] }} · ilk vade {{ k.ilk_vade|tarih }}{% if k.son_vade %} · son vade {{ k.son_vade|tarih }}{% endif %} · {{ k.artis_metni }}
+          {% if k.sonraki_artis %} · sonraki artış {{ k.sonraki_artis|tarih }}{% endif %}</div></div>
+      <div style="text-align:right">
+        <div>Başlangıç tutarı {{ k.tutar|tl }} → <b>güncel {{ k.guncel|tl }}</b> {{ s.para_birimi }}{% if k.guncel_tahmini %} <span class="pill uyari">tahmini</span>{% endif %}</div>
+        <div class="small">Ödenen {{ k.odenen|tl }} · kalan {{ k.kalan|tl }}</div></div>
     </div>
+    {% for t in k.bekleyen %}<div class="err" style="margin:8px 0 0">{{ t|tarih }} tarihli {{ ARTIS_TURU[k.artis_turu] }} artışının gerçekleşen oranı girilmedi; bu tarihten sonraki taksitler tahmini oranla hesaplanıyor.</div>{% endfor %}
+    {% if k.artis_turu != 'yok' %}
+    <details style="margin-top:8px" {{ 'open' if k.bekleyen }}><summary class="small">Artış geçmişi ve oran girişi ({{ k.artislar|length }})</summary>
+      {% if k.artislar %}<table class="t" style="margin-top:6px"><thead><tr><th>Geçerlilik</th><th>Uygulanan</th><th>Giren</th><th></th></tr></thead><tbody>
+        {% for a in k.artislar %}<tr><td>{{ a.tarih|tarih }}</td><td>{{ a.aciklama }}</td><td class="small">{{ a.kullanici }} · {{ a.zaman|zaman }}</td>
+          <td><form method="post" action="/sozlesme-artis/{{ a.id }}/sil" onsubmit="return confirm('Kayıt silinsin mi? Planlanan tutarlar yeniden hesaplanır.')"><button class="btn sm danger">Sil</button></form></td></tr>{% endfor %}
+      </tbody></table>{% endif %}
+      <form method="post" action="/sozlesme-kalem/{{ k.id }}/artis" class="inline-form" style="margin-top:10px">
+        <select name="tarih">{% for t in k.artis_tarihleri %}<option value="{{ t.isoformat() }}" {{ 'selected' if k.bekleyen and t == k.bekleyen[0] }}>{{ t|tarih }}</option>{% endfor %}</select>
+        <input type="text" name="deger" inputmode="decimal" placeholder="{{ 'Gerçekleşen yıllık ' ~ ARTIS_TURU[k.artis_turu] ~ ' %' if k.artis_turu in ['tufe','ufe','tufe_ufe'] else ('Artış tutarı' if k.artis_turu=='tutar' else 'Uygulanan oran %') }}" style="width:230px" required>
+        <input type="hidden" name="tip" value="{{ 'tutar' if k.artis_turu=='tutar' else 'endeks' }}">
+        <input type="text" name="aciklama" placeholder="Açıklama (ör. TÜİK Ocak 2027)">
+        <button class="btn sm pri">Kaydet ve taksitleri güncelle</button>
+      </form>
+      {% if k.artis_ek %}<p class="small">Girilen endeks oranına {{ k.artis_ek|gun }} puan eklenerek uygulanır.</p>{% endif %}
+    </details>
+    {% endif %}
   </div>
+  {% else %}<p class="empty">Bedel kalemi girilmemiş. <a href="/sozlesmeler/{{ s.id }}/duzenle">Düzenle</a> ekranından ana bedel, bakım ve servis kalemlerini ekleyin.</p>{% endfor %}
+</div>
 
-  <div class="stack">
-    <div class="card" id="belgeler"><h2>Sözleşme belgeleri</h2>
-      {% for b in belgeler %}<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)">
-        <span><a href="/belge/{{ b.id }}">{{ b.dosya_adi }}</a><br><span class="small">{{ b.aciklama or '' }} · {{ b.yukleyen }} · {{ b.yukleme|zaman }}</span></span>
-        <form method="post" action="/belge/{{ b.id }}/sil" onsubmit="return confirm('Belge silinsin mi?')"><button class="btn sm danger">Sil</button></form>
-      </div>{% else %}<p class="empty">Henüz belge yüklenmedi.</p>{% endfor %}
-      <form method="post" action="/sozlesmeler/{{ s.id }}/belge" enctype="multipart/form-data" class="stack" style="margin-top:12px">
-        <label class="f">Dosya (PDF, resim, Word, Excel; en çok 25 MB)<input type="file" name="dosya" required></label>
-        <label class="f">Açıklama<input type="text" name="aciklama" placeholder="ör. İmzalı sözleşme, ek protokol"></label>
-        <div><button class="btn pri">Yükle</button></div>
-      </form></div>
+<div class="card" id="odemeler" style="margin-top:16px">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+    <h2 style="margin:0">Ödemeler</h2>
+    {% if yillar|length > 1 %}<div class="actions">
+      <a class="btn sm {{ 'pri' if not yil }}" href="/sozlesmeler/{{ s.id }}#odemeler">Tümü ({{ tum_odeme }})</a>
+      {% for y in yillar %}<a class="btn sm {{ 'pri' if yil == y|string }}" href="?yil={{ y }}#odemeler">{{ y }}</a>{% endfor %}</div>{% endif %}
   </div>
+  <div class="tw" style="border:0;margin-top:10px"><table class="t">
+    <thead><tr><th>Vade</th><th>Kalem</th><th class="n">Tutar</th><th>Durum</th><th>Ödeme / fatura</th><th></th></tr></thead>
+    <tbody>{% for o in odemeler %}<tr id="o{{ o.id }}">
+      <td class="nw">{{ o.vade|tarih }}</td>
+      <td>{{ o.kalem_ad or '' }}<div class="small">{{ o.aciklama or '' }}</div></td>
+      <td class="n">{{ o.tutar|tl }}{% if o.tahmini and not o.odendi %}<div><span class="tag" title="Endeks oranı girilmedi">tahmini</span></div>{% endif %}</td>
+      <td>{% if o.odendi %}<span class="pill iyi">Ödendi</span>
+          {% elif o.kalan < 0 %}<span class="pill kotu">{{ -o.kalan }} gün gecikti</span>
+          {% elif o.kalan <= 7 %}<span class="pill uyari">{{ 'Bugün' if o.kalan == 0 else '%s gün kaldı'|format(o.kalan) }}</span>
+          {% else %}<span class="pill kapali">Bekliyor</span>{% endif %}</td>
+      <td class="small">{% if o.odendi %}
+          {{ o.odeme_tarihi|tarih }} · {{ o.odenen_tutar|tl }}{% if o.odenen_tutar is not none and o.tutar is not none and o.odenen_tutar != o.tutar %} <span class="tag">plan {{ o.tutar|tl }}</span>{% endif %}
+          {% if o.fatura_no %}<br>Fatura {{ o.fatura_no }}{% if o.fatura_tarihi %} ({{ o.fatura_tarihi|tarih }}){% endif %}{% endif %}
+          {% if o.odeme_sekli %}<br>{{ ODEME_SEKLI[o.odeme_sekli] }}{% if o.dekont_no %} · {{ o.dekont_no }}{% endif %}{% endif %}
+          {% if not o.fatura_no %}<br><span style="color:var(--warn)">Fatura bilgisi yok</span>{% endif %}
+        {% endif %}
+        {% for b in o.dosyalar %}<br>📎 <a href="/belge/{{ b.id }}?goster=1" target="_blank">{{ b.dosya_adi }}</a>{% endfor %}</td>
+      <td style="min-width:110px">
+        <details class="islem"><summary class="btn sm {{ '' if o.odendi else 'pri' }}">{{ 'İşlemler' if o.odendi else 'Kapat' }}</summary>
+          <div class="islem-panel">
+            <button type="button" class="btn sm kapat-x" onclick="this.closest('details').open=false">Kapat ✕</button>
+            <p style="margin:12px 0 0"><b>{{ o.kalem_ad or 'Ödeme' }}</b> · vade {{ o.vade|tarih }} · {{ o.tutar|tl }} {{ s.para_birimi }}</p>
+            {% if not o.odendi %}
+              <h3>Ödendi olarak kapat</h3>{{ odeme_formu(o, 'Ödendi olarak kapat') }}
+            {% else %}
+              <h3>Ödeme bilgilerini düzelt / fatura ekle</h3>{{ odeme_formu(o, 'Kaydet') }}
+              <h3>Yeniden aç</h3>
+              <form method="post" action="/sozlesme-odeme/{{ o.id }}/ac" class="inline-form">
+                <input type="text" name="neden" placeholder="Neden (ör. ödeme iade edildi, yanlış kayıt)" required style="min-width:280px">
+                <button class="btn sm danger">Yeniden aç</button></form>
+            {% endif %}
+            <h3>Satırı düzenle</h3>
+            <form method="post" action="/sozlesme-odeme/{{ o.id }}/duzenle" class="inline-form">
+              <input type="date" name="vade" value="{{ o.vade.isoformat() }}"><input type="text" name="tutar" inputmode="decimal" value="{{ o.tutar|tl }}" style="width:120px">
+              <input type="text" name="aciklama" value="{{ o.aciklama or '' }}" placeholder="Açıklama"><button class="btn sm">Kaydet</button></form>
+            {% if not o.odendi or yetki.yonetici %}
+            <form method="post" action="/sozlesme-odeme/{{ o.id }}/sil" onsubmit="return confirm('Satır silinsin mi?')" style="margin-top:8px"><button class="btn sm danger">Satırı sil</button></form>{% endif %}
+            {% if o.hareketler %}<h3>İşlem geçmişi</h3>
+            <div class="timeline">{% for h in o.hareketler %}<div><b>{{ h.islem }}</b> <span class="small">{{ h.kullanici }} · {{ h.zaman|zaman }}</span>{% if h.detay %}<br><span class="small">{{ h.detay }}</span>{% endif %}</div>{% endfor %}</div>{% endif %}
+          </div>
+        </details>
+      </td>
+    </tr>{% else %}<tr><td colspan="6" class="sub">Ödeme satırı yok.</td></tr>{% endfor %}</tbody>
+  </table></div>
+
+  <details style="margin-top:14px"><summary class="btn">+ Ödeme satırı ekle (plan dışı ya da geçmiş ödeme)</summary>
+    <form method="post" action="/sozlesmeler/{{ s.id }}/odeme" enctype="multipart/form-data" class="form-grid" style="margin-top:12px;grid-template-columns:repeat(4,minmax(0,1fr))">
+      <label class="f">Kalem<select name="kalem_id"><option value="">—</option>{% for k in kalemler %}<option value="{{ k.id }}">{{ k.ad }}</option>{% endfor %}</select></label>
+      <label class="f">Vade<input type="date" name="vade" required></label>
+      <label class="f">Tutar<input type="text" inputmode="decimal" name="tutar"></label>
+      <label class="f">Açıklama<input type="text" name="aciklama"></label>
+      <label class="cb" style="grid-column:span 4"><input type="checkbox" name="odendi" onchange="this.form.querySelectorAll('.odendi-alan').forEach(e=>e.style.display=this.checked?'':'none')"> Bu ödeme yapıldı (kapatılmış olarak kaydet)</label>
+      <label class="f odendi-alan" style="display:none">Ödeme tarihi<input type="date" name="odeme_tarihi"></label>
+      <label class="f odendi-alan" style="display:none">Ödenen tutar <span class="small">(boşsa tutar)</span><input type="text" inputmode="decimal" name="odenen_tutar"></label>
+      <label class="f odendi-alan" style="display:none">Fatura no<input type="text" name="fatura_no"></label>
+      <label class="f odendi-alan" style="display:none">Fatura tarihi<input type="date" name="fatura_tarihi"></label>
+      <label class="f odendi-alan" style="display:none">Ödeme şekli<select name="odeme_sekli"><option value="">—</option>{% for k, v in ODEME_SEKLI.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+      <label class="f odendi-alan" style="display:none">Dekont / işlem no<input type="text" name="dekont_no"></label>
+      <label class="f odendi-alan" style="display:none">Fatura / dekont dosyası<input type="file" name="dosya" accept=".pdf,.jpg,.jpeg,.png"></label>
+      <div style="align-self:end"><button class="btn pri">Ekle</button></div>
+    </form>
+  </details>
+  {% if kalemler %}
+  <form method="post" action="/sozlesmeler/{{ s.id }}/plan" class="inline-form" style="margin-top:10px" onsubmit="return confirm('Ödenmemiş planlı taksitler kalemlere göre yeniden hesaplansın mı? Ödenmiş ve elle düzenlenmiş satırlar korunur.')">
+    <button class="btn sm">Ödeme planını yeniden hesapla</button>
+    <label class="cb small"><input type="checkbox" name="gecmis_odendi"> geçmiş taksitleri ödenmiş say</label></form>
+  {% endif %}
+</div>
+
+<div class="grid g2" style="margin-top:16px">
+  <div class="card" id="belgeler"><h2>Sözleşme belgeleri</h2>
+    {% for b in belgeler %}<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)">
+      <span><a href="/belge/{{ b.id }}?goster=1" target="_blank"><b>{{ b.dosya_adi }}</b></a> {% if b.tur %}<span class="tag">{{ BELGE_TURU.get(b.tur, b.tur) }}</span>{% endif %}
+        <br><span class="small">{{ b.aciklama or '' }} · {{ ((b.boyut or 0) / 1024)|round|int }} KB · {{ b.yukleyen }} · {{ b.yukleme|zaman }}</span></span>
+      <span class="nw"><a class="btn sm" href="/belge/{{ b.id }}">İndir</a>
+        <form method="post" action="/belge/{{ b.id }}/sil" style="display:inline" onsubmit="return confirm('Belge silinsin mi?')"><button class="btn sm danger">Sil</button></form></span>
+    </div>{% else %}<p class="empty">Henüz belge yüklenmedi.</p>{% endfor %}
+    <form method="post" action="/sozlesmeler/{{ s.id }}/belge" enctype="multipart/form-data" class="form-grid" style="margin-top:12px;grid-template-columns:1fr 1fr">
+      <label class="f" style="grid-column:span 2">Taranmış sözleşme / ek (PDF veya fotoğraf, birden çok seçilebilir)<input type="file" name="dosyalar" multiple required accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,.doc,.docx,.xls,.xlsx"></label>
+      <label class="f">Tür<select name="tur">{% for k, v in BELGE_TURU.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+      <label class="f">Açıklama<input type="text" name="aciklama"></label>
+      <div><button class="btn pri">Yükle</button></div>
+    </form></div>
+
+  <div class="card"><h2>Sözleşme bilgileri</h2>
+    <dl class="kv">
+      <dt>Karşı taraf</dt><dd>{{ s.karsi_taraf }} <span class="small">({{ TARAF_TURU[s.taraf_turu] }})</span>{% if s.firma_id %} · <a href="/firmalar/{{ s.firma_id }}">firma kartı</a>{% endif %}</dd>
+      {% if s.konu %}<dt>Konu</dt><dd>{{ s.konu }}</dd>{% endif %}
+      <dt>Süre</dt><dd>{{ s.baslangic|tarih or '—' }} – {{ s.bitis|tarih if s.bitis else 'süresiz' }}{% if s.otomatik_yenileme %} · otomatik yenilenir{% endif %}</dd>
+      <dt>Yön</dt><dd>{{ 'OSB öder (gider)' if s.odeme_yonu=='odeme' else 'OSB tahsil eder (gelir)' }}</dd>
+      {% if s.teminat_tutari %}<dt>Teminat</dt><dd>{{ s.teminat_tutari|tl }} {{ s.para_birimi }}{{ ' · iade edildi' if s.teminat_iade }}</dd>{% endif %}
+      <dt>Sorumlu</dt><dd>{{ s.sorumlu or '—' }}</dd>
+      <dt>Hatırlatma</dt><dd>Bitişten {{ s.hatirlatma_gun }} gün önce</dd>
+      {% if s.notlar %}<dt>Notlar</dt><dd>{{ s.notlar }}</dd>{% endif %}
+      <dt>Son güncelleyen</dt><dd class="small">{{ s.guncelleyen or '' }}</dd>
+    </dl></div>
 </div>
 {% endblock %}

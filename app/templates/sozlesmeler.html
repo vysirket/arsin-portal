@@ -9,22 +9,23 @@
 <form class="filters card" method="get">
   <input type="search" name="ara" value="{{ f.ara or '' }}" placeholder="Kurum, hizmet, sözleşme no…">
   <select name="tur"><option value="">Tüm türler</option>{% for k, v in TARAF_TURU.items() %}<option value="{{ k }}" {{ 'selected' if f.tur==k }}>{{ v }}</option>{% endfor %}</select>
-  <select name="durum">{% for k, v in [('aktif','Aktif'),('yaklasan','Bitişi yaklaşan'),('kapali','Kapanan'),('tumu','Tümü')] %}
+  <select name="durum">{% for k, v in [('aktif','Aktif'),('yaklasan','Bitişi yaklaşan'),('geciken','Gecikmiş ödemesi olan'),('kapali','Kapanan'),('tumu','Tümü')] %}
     <option value="{{ k }}" {{ 'selected' if (f.durum or 'aktif')==k }}>{{ v }}</option>{% endfor %}</select>
   <button class="btn">Filtrele</button>
 </form>
 <div class="card tw" style="margin-top:12px"><table class="t">
-  <thead><tr><th>Kurum / firma</th><th>Hizmet türü</th><th>Süre</th><th class="n">Sözleşme bedeli</th><th>Ödeme</th><th>Sonraki vade</th><th>Durum</th></tr></thead>
+  <thead><tr><th>Kurum / firma</th><th>Hizmet türü</th><th>Süre</th><th class="n">Sözleşme bedeli</th><th>Bedel kalemleri</th><th class="n">Ödenen / kalan</th><th>Sonraki vade</th><th>Durum</th></tr></thead>
   <tbody>{% for s in rows %}<tr>
     <td><a href="/sozlesmeler/{{ s.id }}"><b>{{ s.karsi_taraf }}</b></a>
       <div class="small">{{ TARAF_TURU[s.taraf_turu] }}{% if s.sozlesme_no %} · {{ s.sozlesme_no }}{% endif %}{% if s.belge_sayisi %} · 📎 {{ s.belge_sayisi }}{% endif %}</div></td>
     <td>{{ s.hizmet_turu or '' }}</td>
     <td class="nw small">{{ s.baslangic|tarih }} – {{ s.bitis|tarih if s.bitis else 'süresiz' }}</td>
-    <td class="n">{{ s.bedel|sayi(2) if s.bedel }} {{ s.para_birimi if s.bedel }}</td>
-    <td class="small nw">{{ PERIYOT[s.odeme_periyodu] }}{% if s.odeme_tutari %}<br>{{ s.odeme_tutari|sayi(2) }} {{ s.para_birimi }}{% endif %}
-      {% if s.odeme_yonu == 'tahsilat' %} <span class="tag">tahsilat</span>{% endif %}</td>
-    <td class="nw">{{ s.sonraki_vade|tarih if s.sonraki_vade else '—' }}{% if s.geciken %}<div><span class="pill kotu">{{ s.geciken }} gecikmiş</span></div>{% endif %}</td>
+    <td class="n">{{ s.bedel|tl if s.bedel }} {{ s.para_birimi if s.bedel }}</td>
+    <td class="small">{% for k in s.kalemler %}<div>{{ k.ad }} · {{ KALEM_PERIYOT[k.periyot]|lower }}{% if k.artis_turu != 'yok' %} · <span class="tag">{{ ARTIS_TURU[k.artis_turu] }}</span>{% endif %}</div>{% else %}—{% endfor %}
+      {% if s.odeme_yonu == 'tahsilat' %}<span class="tag">tahsilat</span>{% endif %}</td>
+    <td class="n small">{{ s.odenen|tl }}<br>{{ s.kalan|tl }}</td>
+    <td class="nw">{{ s.sonraki_vade|tarih if s.sonraki_vade else '—' }}{% if s.sonraki_tutar %}<div class="small">{{ s.sonraki_tutar|tl }} {{ s.para_birimi }}</div>{% endif %}{% if s.geciken %}<div><span class="pill kotu">{{ s.geciken }} gecikmiş</span></div>{% endif %}</td>
     <td><span class="pill {{ s.durum_sinif }}">{{ s.durum_ad }}</span></td>
-  </tr>{% else %}<tr><td colspan="7" class="sub">Kayıt yok.</td></tr>{% endfor %}</tbody>
+  </tr>{% else %}<tr><td colspan="8" class="sub">Kayıt yok.</td></tr>{% endfor %}</tbody>
 </table></div>
 {% endblock %}
