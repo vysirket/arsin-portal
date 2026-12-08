@@ -234,13 +234,15 @@ svg.chart .bar:hover .fill { fill: var(--accent); }
 @media (max-width: 800px) { .balance { grid-template-columns: repeat(2, minmax(0,1fr)); } }
 
 /* v9: rozet ve bildirimler */
-.nav a .rozet { margin-left: auto; background: #e8a33d; color: #1d2b25; font-size: 11.5px; font-weight: 700; min-width: 20px; height: 20px;
+.nav a .rozet { margin-left: auto; background: #d93a32; color: #fff; font-size: 11.5px; font-weight: 700; min-width: 20px; height: 20px;
   border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; }
-.bildirimler { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--accent-2); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; }
+.bildirimler { background: #f2f7ff; border: 1px solid #c9dcf5; border-left: 4px solid #2f6fc4; border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; }
 .bildirim-ust { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-.bildirim { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
-.bildirim a { flex: 1; color: var(--ink); }
-.bildirim.onay a { color: var(--ok); font-weight: 600; } .bildirim.red a { color: var(--bad); font-weight: 600; }
+.bildirim { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid #dbe7f7; }
+.bildirim a { flex: 1; color: #1f5aa8; font-weight: 600; }
+.bildirim-ust b { color: #1f5aa8; }
+.bildirim-say { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
+  background: #2f6fc4; color: #fff; font-size: 11.5px; font-weight: 700; text-decoration: none; margin-left: 6px; }
 .bildirim .x { border: 0; background: transparent; cursor: pointer; color: var(--muted); font-size: 14px; }
 .pill.s-evrak { background: #fdf3d8; color: #8a6400; }
 /* v8: segment seçici */
@@ -267,3 +269,4 @@ details.islem[open] > summary::before { content: ""; position: fixed; inset: 0; 
 .yardim-i { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-left: 10px; vertical-align: 3px;
   border-radius: 50%; border: 1.5px solid var(--accent-2); color: var(--accent-2); font: italic 700 13px Georgia, serif; text-decoration: none; }
 .yardim-i:hover { background: var(--accent-2); color: #fff; }
+.pill.sayi-kirmizi { background: #d93a32; color: #fff; font-weight: 700; }

@@ -85,12 +85,12 @@
       </details>
       {% endif %}
     </nav>
-    {% if kullanici %}<div class="user">{{ kullanici.ad }}<br><a href="/parola">Parola</a> · <a href="/cikis">Çıkış</a></div>{% endif %}
+    {% if kullanici %}<div class="user">{{ kullanici.ad }}{% if bildirimler is defined and bildirimler %}<a class="bildirim-say" href="#bildirimler" title="Okunmamış bildirim">🔔 {{ bildirimler|length }}</a>{% endif %}<br><a href="/parola">Parola</a> · <a href="/cikis">Çıkış</a></div>{% endif %}
   </aside>
   <main>
     {% if bildirimler %}
     <div class="bildirimler">
-      <div class="bildirim-ust"><b>🔔 {{ bildirimler|length }} yeni bildirim</b>
+      <div class="bildirim-ust" id="bildirimler"><b>🔔 {{ bildirimler|length }} yeni bildirim</b>
         <form method="post" action="/bildirim/okundu"><button class="btn sm">Tümünü okundu say</button></form></div>
       {% for b in bildirimler %}<div class="bildirim {{ b.tur }}">
         <span>{{ '✅' if b.tur == 'onay' else ('⛔' if b.tur == 'red' else 'ℹ️') }}</span>

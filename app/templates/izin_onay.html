@@ -20,20 +20,20 @@
      Bölge Müdürünün izni Yönetim Kuruluna gider. Bir talep onay ya da ret verilene kadar burada kalır.</p></div></div>
 <div class="stack">
   {% if yetki.birim_onay %}
-  <div class="card"><h2>Birim amiri onayınızı bekleyenler <span class="pill s-birim">{{ kuyruk.birim|length }}</span></h2>
+  <div class="card"><h2>Birim amiri onayınızı bekleyenler <span class="pill {{ 'sayi-kirmizi' if kuyruk.birim else 'kapali' }}">{{ kuyruk.birim|length }}</span></h2>
     {{ tablo(kuyruk.birim, 'Onayınızı bekleyen talep yok.', 'İncele / karar ver') }}</div>
   {% endif %}
   {% if yetki.mudur %}
-  <div class="card"><h2>Bölge Müdürü onayınızı bekleyenler <span class="pill s-mudur">{{ kuyruk.mudur|length }}</span></h2>
+  <div class="card"><h2>Bölge Müdürü onayınızı bekleyenler <span class="pill {{ 'sayi-kirmizi' if kuyruk.mudur else 'kapali' }}">{{ kuyruk.mudur|length }}</span></h2>
     {{ tablo(kuyruk.mudur, 'Onayınızı bekleyen talep yok.', 'İncele / karar ver') }}</div>
   {% endif %}
   {% if yetki.sekreterya %}
-  <div class="card"><h2>Sekreterya · çıktı alınıp imzalatılacaklar <span class="pill s-evrak">{{ kuyruk.evrak|length }}</span></h2>
+  <div class="card"><h2>Sekreterya · çıktı alınıp imzalatılacaklar <span class="pill {{ 'sayi-kirmizi' if kuyruk.evrak else 'kapali' }}">{{ kuyruk.evrak|length }}</span></h2>
     <p class="small" style="margin-top:-6px">Bölge Müdürünün onayladığı izinler. Dilekçe ve formu yazdırın, ıslak imzalatın, taranmış evrakı izne yükleyip onayı tamamlayın.</p>
     {{ tablo(kuyruk.evrak, 'Evrakı bekleyen izin yok.', 'Evrak yükle') }}</div>
   {% endif %}
   {% if yetki.sekreterya or yetki.mudur %}
-  <div class="card"><h2>Yönetim Kurulu onayında (Bölge Müdürü izni) <span class="pill s-yk">{{ kuyruk.yk|length }}</span></h2>
+  <div class="card"><h2>Yönetim Kurulu onayında (Bölge Müdürü izni) <span class="pill {{ 'sayi-kirmizi' if kuyruk.yk else 'kapali' }}">{{ kuyruk.yk|length }}</span></h2>
     <p class="small" style="margin-top:-6px">Sekreterya formu Yönetim Kurulu kararıyla imzalatır, taranmış evrakı yükleyip onayı tamamlar.</p>
     {{ tablo(kuyruk.yk, 'Yönetim Kurulu onayında talep yok.') }}</div>
   <details class="card"><summary><b>Süreçteki tüm talepler ({{ kuyruk.surecte|length }})</b></summary>{{ tablo(kuyruk.surecte, 'Süreçte talep yok.') }}</details>
