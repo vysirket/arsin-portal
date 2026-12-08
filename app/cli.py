@@ -25,8 +25,47 @@ def main():
     k.add_argument("--sozlesme", action="store_true", help="Sözleşme takibi yetkisi")
     k.add_argument("--parola-sabit", action="store_true", help="İlk girişte parola değiştirme istenmesin")
     sub.add_parser("migrate", help="Veritabanı şemasını kurar / günceller")
+    t = sub.add_parser("izin-test-temizle", help="Test sırasında açılan izin taleplerini, yüklenen evrakları ve bildirimleri siler (Excel'den gelen izinler kalır)")
+    t.add_argument("--evet", action="store_true", help="Onay sormadan çalıştır")
     sub.add_parser("hatirlat", help="Sözleşme bitiş/ödeme hatırlatma e-postasını gönderir (günlük cron)")
     a = ap.parse_args()
+    if a.komut == "izin-test-temizle":
+        import os
+        from psycopg.rows import dict_row
+        belge_dizini = os.environ.get("BELGE_DIZINI", os.path.join(os.path.dirname(__file__), "..", "veri", "belgeler"))
+        with psycopg.connect(DATABASE_URL, row_factory=dict_row) as con:
+            say = con.execute("""SELECT
+                (SELECT count(*) FROM izin WHERE kaynak='sistem') AS sistem,
+                (SELECT count(*) FROM izin WHERE kaynak='elle giriş') AS elle,
+                (SELECT count(*) FROM izin WHERE kaynak='Excel aktarımı') AS excel,
+                (SELECT count(*) FROM belge WHERE tablo='izin') AS belge,
+                (SELECT count(*) FROM bildirim) AS bildirim""").fetchone()
+            print("Silinecek:")
+            print(f"  - sistemden açılan izin talebi : {say['sistem']} (onay ve işlem geçmişiyle)")
+            print(f"  - elle eklenen izin            : {say['elle']}")
+            print(f"  - izinlere yüklenen evrak      : {say['belge']} (dosyalarıyla)")
+            print(f"  - bildirim                     : {say['bildirim']}")
+            print(f"Kalacak: Excel'den aktarılan {say['excel']} izin, personel, birimler, kullanıcılar, form düzenleri, sözleşmeler.")
+            if not a.evet:
+                cevap = input("Devam edilsin mi? Silinenler geri alınamaz (yedek alındıysa yedekten dönülebilir). [evet/H] ")
+                if cevap.strip().lower() != "evet":
+                    raise SystemExit("Vazgeçildi.")
+            dosyalar = [r["yol"] for r in con.execute("SELECT yol FROM belge WHERE tablo='izin'").fetchall()]
+            con.execute("DELETE FROM belge WHERE tablo='izin'")
+            con.execute("DELETE FROM izin WHERE kaynak IN ('sistem','elle giriş')")   # izin_hareket ON DELETE CASCADE
+            con.execute("DELETE FROM bildirim")
+        silinen = 0
+        kok = os.path.realpath(belge_dizini)
+        for yol in dosyalar:
+            tam = os.path.realpath(os.path.join(belge_dizini, yol))
+            if tam.startswith(kok) and os.path.exists(tam):
+                os.remove(tam); silinen += 1
+        import shutil
+        izin_klasoru = os.path.join(belge_dizini, "izin")
+        if os.path.isdir(izin_klasoru) and os.path.realpath(izin_klasoru).startswith(kok):
+            shutil.rmtree(izin_klasoru)          # kayıtla bağı kalmamış eski izin evrakı dosyaları da gider
+        print(f"Tamam. {silinen} evrak dosyası silindi. İzinler sistemde talep açılmamış hâline döndü.")
+        return
     if a.komut == "hatirlat":
         import re
         from psycopg.rows import dict_row
