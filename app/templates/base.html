@@ -60,7 +60,7 @@
       {% endif %}
       {% if yetki.izinlerim or yetki.izin_onay or yetki.mudur or yetki.personel %}
       <details class="nav-grup" {{ 'open' if aktif in IZIN_SAYFALARI or (not yetki.portal and aktif not in SOZLESME_SAYFALARI) }}>
-        <summary>Personel İzinleri</summary>
+        <summary>Personel İzinleri{% if onay_sayi is defined and onay_sayi.toplam %}<b class="rozet grup-rozet" title="İşlem bekleyen izin">{{ onay_sayi.toplam }}</b>{% endif %}</summary>
         {% if yetki.izinlerim or yetki.birim_onay or yetki.asistan %}{{ link('/izinlerim', 'izinlerim', 'İzinler' if (yetki.birim_onay or yetki.asistan or yetki.mudur) else 'İzinlerim') }}{% endif %}
         {% if yetki.izin_onay or yetki.mudur or yetki.sekreterya %}{{ link('/izin/onay', 'izin_onay', 'İzin onayları', onay_sayi.toplam if onay_sayi is defined else 0) }}{% endif %}
         {% if yetki.asistan %}{{ link('/izin-evrak', 'izin_evrak', 'İmzalı evrak yükle') }}{{ link('/izin-formlari', 'izin_formlari', 'İzin formları') }}{% endif %}
@@ -69,11 +69,11 @@
       {% endif %}
       {% if yetki.sozlesme %}
       <details class="nav-grup" {{ 'open' if aktif in SOZLESME_SAYFALARI }}>
-        <summary>Sözleşmeler</summary>
+        <summary>Sözleşmeler{% if onay_sayi is defined and onay_sayi.geciken %}<b class="rozet grup-rozet" title="Vadesi geçmiş ödeme">{{ onay_sayi.geciken }}</b>{% endif %}</summary>
         {{ link('/sozlesmeler', 'sozlesmeler', 'Sözleşme listesi') }}
         {{ link('/sozlesmeler/yeni', 'soz_yeni', 'Yeni sözleşme') }}
         {{ link('/sozlesmeler?durum=yaklasan', 'soz_yaklasan', 'Bitişi yaklaşanlar') }}
-        {{ link('/sozlesmeler?durum=geciken', 'soz_geciken', 'Gecikmiş ödemeler') }}
+        {{ link('/sozlesmeler?durum=geciken', 'soz_geciken', 'Gecikmiş ödemeler', onay_sayi.geciken if onay_sayi is defined else 0) }}
         {{ link('/sozlesmeler?durum=kapali', 'soz_kapali', 'Kapanan sözleşmeler') }}
       </details>
       {% endif %}

@@ -190,6 +190,9 @@ def onay_sayilari(u: dict | None, y: dict) -> dict:
     if y.get("sekreterya"):
         o["evrak"] = q1("SELECT count(*) AS n FROM izin WHERE durum IN ('evrak','yk')")["n"]
     o["toplam"] = o["birim"] + o["mudur"] + o["evrak"]
+    if y.get("sozlesme"):
+        o["geciken"] = q1("""SELECT count(*) AS n FROM sozlesme_odeme o JOIN sozlesme s ON s.id=o.sozlesme_id
+                             WHERE NOT o.odendi AND s.durum='aktif' AND o.vade < current_date""")["n"]
     return o
 
 

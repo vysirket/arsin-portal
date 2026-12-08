@@ -270,3 +270,7 @@ details.islem[open] > summary::before { content: ""; position: fixed; inset: 0; 
   border-radius: 50%; border: 1.5px solid var(--accent-2); color: var(--accent-2); font: italic 700 13px Georgia, serif; text-decoration: none; }
 .yardim-i:hover { background: var(--accent-2); color: #fff; }
 .pill.sayi-kirmizi { background: #d93a32; color: #fff; font-weight: 700; }
+/* kapalı menü grubunda toplam uyarı; grup açılınca sayı ilgili satırda görünür */
+.nav-grup > summary .grup-rozet { margin-left: auto; margin-right: 8px; background: #d93a32; color: #fff; font-size: 11px; font-weight: 700;
+  min-width: 20px; height: 20px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; letter-spacing: 0; }
+.nav-grup[open] > summary .grup-rozet { display: none; }
