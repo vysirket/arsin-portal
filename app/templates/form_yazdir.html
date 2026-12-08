@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><title>{{ baslik }}</title>
-<link rel="stylesheet" href="/static/form.css">
+<link rel="stylesheet" href="/static/form.css?v={{ sv }}">
 </head><body>
 <div class="arac"><button onclick="window.print()">Yazdır / PDF</button>{% if duzenle %} <a href="/izin-formlari?kod={{ kod }}">Formu düzenle</a>{% endif %}</div>
 <div class="sayfa form-govde">{{ govde|safe }}</div>

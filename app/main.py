@@ -93,6 +93,9 @@ def tr_zaman(v):
 
 
 tpl.env.filters["zaman"] = tr_zaman
+# Statik dosya sürümü: her yeni sürümde tarayıcı eski CSS'i önbellekten kullanmasın
+_STATIK = os.path.join(os.path.dirname(__file__), "static")
+tpl.env.globals["sv"] = str(int(max(os.path.getmtime(os.path.join(_STATIK, f)) for f in os.listdir(_STATIK) if f.endswith(".css"))))
 tpl.env.filters["zip_"] = lambda a, b: list(zip(a, [float(x) if x is not None else None for x in b]))
 tpl.env.globals["guzel_adim"] = guzel_adim
 tpl.env.filters["sayi"] = tr_sayi
