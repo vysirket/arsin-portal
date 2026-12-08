@@ -25,10 +25,12 @@ IZINLI_UZANTI = {".pdf", ".jpg", ".jpeg", ".png", ".doc", ".docx", ".xls", ".xls
 AZAMI_BOYUT = 25 * 1024 * 1024
 
 IZIN_TURLERI = {"yillik": "Yıllık izin", "mazeret": "Mazeret izni", "ucretsiz": "Ücretsiz izin", "raporlu": "Raporlu", "diger": "Diğer"}
+KADEME = {"personel": "Personel", "birim_amiri": "Birim amiri / sorumlusu", "mudur": "Bölge Müdürü"}
 IZIN_DURUM = {"birim": "Birim sorumlusu onayında", "asistan": "Yönetici asistanında", "mudur": "Müdür onayında",
+              "yk": "Yönetim Kurulu onayında",
               "onaylandi": "Onaylandı", "reddedildi": "Reddedildi", "iptal": "İptal edildi"}
 
-tpl.env.globals.update(IZIN_TURLERI=IZIN_TURLERI, IZIN_DURUM=IZIN_DURUM)
+tpl.env.globals.update(IZIN_TURLERI=IZIN_TURLERI, IZIN_DURUM=IZIN_DURUM, KADEME=KADEME)
 tpl.env.filters["gun"] = lambda v: ("" if v is None or isinstance(v, Undefined) else (f"{float(v):g}".replace(".", ",")))
 
 
@@ -182,12 +184,13 @@ async def izin_talep(request: Request):
     u = u_(request)
     form = await request.form()
     pid = int(form.get("personel_id") or 0) or u["personel_id"]
-    geri = "/izinlerim" if pid == u["personel_id"] else f"/personel/{pid}"
-    if pid != u["personel_id"]:
-        yetki(request, "asistan")
     if not pid:
         raise HTTPException(400, "Kullanıcınız bir personel kaydına bağlı değil.")
     p, o = personel_durumu(pid)
+    amiri = bool(u["personel_id"]) and p["birim_sorumlusu_id"] == u["personel_id"]   # birim amiri ekibi adına açıyor
+    if pid != u["personel_id"] and not amiri:
+        yetki(request, "asistan")
+    geri = "/izinlerim" if pid == u["personel_id"] else ("/ekibim" if amiri and not request.state.yetki["asistan"] else f"/personel/{pid}")
     tur = form.get("tur") if form.get("tur") in IZIN_TURLERI else "yillik"
     bas, bit = tarih_(form.get("baslangic")), tarih_(form.get("bitis"))
     if not bas or not bit or bit < bas:
@@ -201,23 +204,24 @@ async def izin_talep(request: Request):
                     AND baslangic <= %s AND bitis >= %s LIMIT 1""", (pid, bit, bas))
     if cakisma:
         return RedirectResponse(f"{geri}?hata=" + quote("Bu tarihlerde başka bir izin kaydı var."), 303)
-    # Birim sorumlusu yoksa ya da talep eden kendisiyse doğrudan asistana gider
-    durum = "birim" if p["birim_sorumlusu_id"] and p["birim_sorumlusu_id"] != u["personel_id"] else "asistan"
+    # Talebi birim amiri açtıysa birim onayı verilmiş sayılır; birim sorumlusu yoksa (birim amirleri, müdür) doğrudan asistana gider
+    durum = "birim" if p["birim_sorumlusu_id"] and not amiri else "asistan"
     with pool.connection() as con:
         iid = con.execute("""INSERT INTO izin (personel_id, tur, baslangic, bitis, gun, cikis_saati, donus_saati, neden, izin_adresi,
                              izin_telefonu, durum, talep_eden) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
                           (pid, tur, bas, bit, gun, form.get("cikis_saati") or None, form.get("donus_saati") or None,
                            (form.get("neden") or "").strip() or None, (form.get("izin_adresi") or "").strip() or None,
                            (form.get("izin_telefonu") or "").strip() or None, durum, u["ad_soyad"])).fetchone()["id"]
-        hareket(con, iid, u["ad_soyad"], "Talep oluşturuldu")
-        if durum == "asistan" and p["birim_sorumlusu_id"] == u["personel_id"]:
-            hareket(con, iid, u["ad_soyad"], "Birim sorumlusu onayı atlandı (talep eden birim sorumlusu)")
+        hareket(con, iid, u["ad_soyad"], "Talep oluşturuldu" + (f" ({p['ad_soyad']} adına)" if pid != u["personel_id"] else ""))
+        if amiri:
+            con.execute("UPDATE izin SET birim_onaylayan=%s, birim_zamani=now() WHERE id=%s", (u["ad_soyad"], iid))
+            hareket(con, iid, u["ad_soyad"], "Birim amiri talebi kendisi açtı: Uygundur")
     izin_bildir(iid)
     return RedirectResponse(f"/izin/{iid}?tamam=" + quote("Talebiniz oluşturuldu."), 303)
 
 
 def izin_getir(request: Request, iid: int, *, yaz: bool = False):
-    i = q1("""SELECT i.*, p.ad_soyad, p.tc_no, p.gorev, p.birim, p.ise_giris, p.dogum_tarihi, p.izin_duzeltme, p.adres, p.telefon,
+    i = q1("""SELECT i.*, p.ad_soyad, p.tc_no, p.gorev, p.birim, p.kademe, p.ise_giris, p.dogum_tarihi, p.izin_duzeltme, p.adres, p.telefon,
                      p.birim_sorumlusu_id, s.ad_soyad AS sorumlu_ad
               FROM izin i JOIN personel p ON p.id=i.personel_id LEFT JOIN personel s ON s.id=p.birim_sorumlusu_id WHERE i.id=%s""", (iid,))
     if not i:
@@ -239,6 +243,7 @@ def izin_onay(request: Request):
         "birim": q(temel + "i.durum='birim' AND p.birim_sorumlusu_id=%s ORDER BY i.talep_zamani", (u["personel_id"],)) if y["birim_onay"] else [],
         "asistan": q(temel + "i.durum='asistan' ORDER BY i.talep_zamani") if y["asistan"] else [],
         "mudur": q(temel + "i.durum='mudur' ORDER BY i.talep_zamani") if y["mudur"] or y["asistan"] else [],
+        "yk": q(temel + "i.durum='yk' ORDER BY i.talep_zamani") if y["asistan"] or y["mudur"] else [],
     }
     son = q(temel + "i.durum IN ('onaylandi','reddedildi') AND i.kaynak='sistem' ORDER BY coalesce(i.mudur_zamani, i.talep_zamani) DESC LIMIT 15") \
         if y["asistan"] else []
@@ -264,6 +269,8 @@ async def izin_islem(request: Request, iid: int):
     kim = u["ad_soyad"]
     yeni, log = None, None
     with pool.connection() as con:
+        if kendi and islem not in ("iptal", "sun"):
+            return RedirectResponse(f"/izin/{iid}?hata=" + quote("Kendi izin talebinizi onaylayamazsınız."), 303)
         if islem in ("birim_uygun", "birim_red") and i["durum"] == "birim" and (sorumlu or y["asistan"]):
             if islem == "birim_uygun":
                 con.execute("UPDATE izin SET durum='asistan', birim_onaylayan=%s, birim_zamani=now() WHERE id=%s", (kim, iid))
@@ -272,10 +279,22 @@ async def izin_islem(request: Request, iid: int):
                 con.execute("UPDATE izin SET durum='reddedildi', birim_onaylayan=%s, birim_zamani=now(), red_nedeni=%s WHERE id=%s", (kim, not_ or None, iid))
                 yeni, log = "reddedildi", "Birim sorumlusu: Uygun değildir"
         elif islem == "sun" and i["durum"] == "asistan" and y["asistan"]:
-            con.execute("UPDATE izin SET durum='mudur', hazirlayan=%s, hazirlama_zamani=now(), evrak_sayi=coalesce(%s, evrak_sayi) WHERE id=%s",
-                        (kim, (form.get("evrak_sayi") or "").strip() or None, iid))
-            yeni, log = "mudur", "Form ve ön yazı hazırlandı, müdüre sunuldu"
-        elif islem in ("mudur_onay", "mudur_red") and i["durum"] in ("mudur", "asistan") and y["mudur"]:
+            hedef = "yk" if i["kademe"] == "mudur" else "mudur"
+            con.execute("UPDATE izin SET durum=%s, hazirlayan=%s, hazirlama_zamani=now(), evrak_sayi=coalesce(%s, evrak_sayi) WHERE id=%s",
+                        (hedef, kim, (form.get("evrak_sayi") or "").strip() or None, iid))
+            yeni, log = hedef, ("Form ve ön yazı hazırlandı, Yönetim Kurulu onayına sunuldu" if hedef == "yk"
+                                else "Form ve ön yazı hazırlandı, müdüre sunuldu")
+        elif islem in ("yk_onay", "yk_red") and i["durum"] == "yk" and (y["asistan"] or y["yonetici"]):
+            karar = (form.get("karar") or "").strip()
+            onaylayan = "Yönetim Kurulu" + (f" ({karar})" if karar else "")
+            if islem == "yk_onay":
+                con.execute("UPDATE izin SET durum='onaylandi', mudur_onaylayan=%s, mudur_zamani=now() WHERE id=%s", (onaylayan, iid))
+                yeni, log = "onaylandi", "Yönetim Kurulu onayladı"
+            else:
+                con.execute("UPDATE izin SET durum='reddedildi', mudur_onaylayan=%s, mudur_zamani=now(), red_nedeni=%s WHERE id=%s", (onaylayan, not_ or None, iid))
+                yeni, log = "reddedildi", "Yönetim Kurulu uygun görmedi"
+            not_ = " · ".join(x for x in (karar and f"Karar: {karar}", not_) if x)
+        elif islem in ("mudur_onay", "mudur_red") and i["durum"] in ("mudur", "asistan") and y["mudur"] and i["kademe"] != "mudur":
             if islem == "mudur_onay":
                 con.execute("UPDATE izin SET durum='onaylandi', mudur_onaylayan=%s, mudur_zamani=now() WHERE id=%s", (kim, iid))
                 yeni, log = "onaylandi", "Müdür onayladı"
@@ -303,8 +322,9 @@ async def izin_belge(request: Request, iid: int):
         return RedirectResponse(f"/izin/{iid}?hata=" + quote(hata), 303)
     with pool.connection() as con:
         hareket(con, iid, kim, "Belge yüklendi", form.get("aciklama"))
-        if form.get("onayla") == "on" and i["durum"] in ("asistan", "mudur"):
-            imzalayan = (form.get("imzalayan") or "").strip() or ayar("mudur_adi") or "Bölge Müdürü"
+        if form.get("onayla") == "on" and i["durum"] in ("asistan", "mudur", "yk"):
+            imzalayan = (form.get("imzalayan") or "").strip() or \
+                ("Yönetim Kurulu" if i["kademe"] == "mudur" else (ayar("mudur_adi") or "Bölge Müdürü"))
             con.execute("UPDATE izin SET durum='onaylandi', mudur_onaylayan=%s, mudur_zamani=now(), hazirlayan=coalesce(hazirlayan,%s), "
                         "hazirlama_zamani=coalesce(hazirlama_zamani, now()) WHERE id=%s", (f"{imzalayan} (ıslak imza)", kim, iid))
             hareket(con, iid, kim, "İmzalı onay belgesi yüklendi, izin onaylandı", imzalayan)
@@ -337,11 +357,11 @@ def izin_onyazi(request: Request, iid: int):
         "kalan_sonra": f"{hak - onceki - float(i['gun']):g}", "tur": IZIN_TURLERI[i["tur"]].lower(),
         "birim_sorumlusu": i["birim_onaylayan"] or "", "neden": i["neden"] or "",
     }
-    metin = ayar("on_yazi")
+    metin = ayar("on_yazi_mudur" if i["kademe"] == "mudur" else "on_yazi")
     for k, v in degerler.items():
         metin = metin.replace("{" + k + "}", str(v))
     return tpl.TemplateResponse(request, "onyazi.html", {"i": i, "metin": metin, "kurum": ayar("kurum_adi"),
-                                                         "mudur_unvan": ayar("mudur_unvan"), "hazirlayan": i["hazirlayan"] or u_(request)["ad_soyad"],
+                                                         "mudur_unvan": ayar("mudur_unvan"), "yk": i["kademe"] == "mudur", "hazirlayan": i["hazirlayan"] or u_(request)["ad_soyad"],
                                                          "bugun": date.today()})
 
 
@@ -381,7 +401,10 @@ def belge_sil(request: Request, bid: int):
 
 
 # ================= PERSONEL =================
-def personel_listesi(sadece_aktif: bool = True):
+def personel_listesi(sadece_aktif: bool = True, sorumlu_id: int | None = None):
+    kosul = ["p.aktif"] if sadece_aktif else []
+    if sorumlu_id:
+        kosul.append(f"p.birim_sorumlusu_id={int(sorumlu_id)}")
     rows = q(f"""SELECT p.*, s.ad_soyad AS sorumlu_ad,
                         (SELECT coalesce(sum(gun),0) FROM izin i WHERE i.personel_id=p.id AND i.tur='yillik' AND i.durum='onaylandi' AND i.baslangic>=p.ise_giris) kul,
                         (SELECT coalesce(sum(gun),0) FROM izin i WHERE i.personel_id=p.id AND i.tur='yillik' AND i.durum IN ('birim','asistan','mudur')) bek,
@@ -389,7 +412,7 @@ def personel_listesi(sadece_aktif: bool = True):
                         EXISTS (SELECT 1 FROM izin i WHERE i.personel_id=p.id AND i.durum='onaylandi' AND i.baslangic <= current_date
                                 AND coalesce(i.bitis, i.baslangic) >= current_date) izinde
                  FROM personel p LEFT JOIN personel s ON s.id=p.birim_sorumlusu_id
-                 {'WHERE p.aktif' if sadece_aktif else ''} ORDER BY p.ad_soyad""")
+                 {('WHERE ' + ' AND '.join(kosul)) if kosul else ''} ORDER BY p.ad_soyad""")
     for r in rows:
         r["o"] = ih.ozet(r, r["kul"], r["bek"])
     return rows
@@ -399,7 +422,74 @@ def personel_listesi(sadece_aktif: bool = True):
 def personel(request: Request):
     yetki(request, "personel")
     tumu = request.query_params.get("tumu") == "1"
-    return sayfa(request, "personel_liste.html", rows=personel_listesi(not tumu), tumu=tumu, aktif="personel")
+    return sayfa(request, "personel_liste.html", rows=personel_listesi(not tumu), tumu=tumu, aktif="personel",
+                 hata=request.query_params.get("hata"), tamam=request.query_params.get("tamam"))
+
+
+@router.get("/ekibim", response_class=HTMLResponse)
+def ekibim(request: Request):
+    """Birim amirinin ekibi: bakiyeler, ekip adına izin talebi, ekibin izinleri."""
+    yetki(request, "birim_onay")
+    u = u_(request)
+    ekip = personel_listesi(True, u["personel_id"])
+    izinler = q("""SELECT i.*, p.ad_soyad FROM izin i JOIN personel p ON p.id=i.personel_id
+                   WHERE p.birim_sorumlusu_id=%s AND (i.durum IN ('birim','asistan','mudur') OR coalesce(i.bitis, i.baslangic) >= current_date - 60)
+                   ORDER BY i.baslangic DESC LIMIT 100""", (u["personel_id"],))
+    return sayfa(request, "ekibim.html", ekip=ekip, izinler=izinler, bugun=date.today(), aktif="ekibim",
+                 hata=request.query_params.get("hata"), tamam=request.query_params.get("tamam"))
+
+
+@router.post("/personel/birim-excel")
+async def personel_birim_excel(request: Request):
+    """'Personel birim amirleri' Excel'inden görev, birim, kademe, birim amiri ve e-posta bilgilerini işler (ada göre eşleşir)."""
+    yetki(request, "asistan")
+    import io
+    import openpyxl
+    from .izin_import import anahtar
+    f = await request.form()
+    d = f.get("dosya")
+    if not d or not getattr(d, "filename", None):
+        return RedirectResponse("/personel?hata=" + quote("Dosya seçilmedi."), 303)
+    try:
+        wb = openpyxl.load_workbook(io.BytesIO(d.file.read()), data_only=True)
+    except Exception:
+        return RedirectResponse("/personel?hata=" + quote("Excel dosyası okunamadı."), 303)
+    ws = wb["Personel"] if "Personel" in wb.sheetnames else wb.worksheets[0]
+    satirlar = list(ws.iter_rows(values_only=True))
+    bas_i = next((i for i, r in enumerate(satirlar) if r and any(str(c or "").strip() == "Ad Soyad" for c in r)), None)
+    if bas_i is None:
+        return RedirectResponse("/personel?hata=" + quote("'Ad Soyad' başlığı bulunamadı."), 303)
+    bas = [str(c or "").strip() for c in satirlar[bas_i]]
+    kol = lambda ad: bas.index(ad) if ad in bas else None  # noqa: E731
+    k_ad, k_gorev, k_birim, k_amir_mi, k_amir, k_rol, k_eposta = (kol("Ad Soyad"), kol("Görev / Unvan"), kol("Birim"), kol("Birim amiri mi?"),
+                                                                   kol("Bağlı olduğu birim amiri"), kol("İzin akışındaki rolü"), kol("E-posta"))
+    personel = {anahtar(r["ad_soyad"]): r for r in q("SELECT id, ad_soyad FROM personel")}
+    deger = lambda r, k: (str(r[k]).strip() if k is not None and k < len(r) and r[k] not in (None, "") else None)  # noqa: E731
+    islenen, bulunamayan = 0, []
+    with pool.connection() as con:
+        for r in satirlar[bas_i + 1:]:
+            ad = deger(r, k_ad)
+            if not ad:
+                continue
+            p = personel.get(anahtar(ad))
+            if not p:
+                bulunamayan.append(ad)
+                continue
+            rol = (deger(r, k_rol) or "").lower()
+            kademe = "mudur" if "müdür" in rol else ("birim_amiri" if "amir" in rol or (deger(r, k_amir_mi) or "").lower() == "evet" else "personel")
+            amir_ad = deger(r, k_amir)
+            amir = personel.get(anahtar(amir_ad)) if amir_ad else None
+            if amir_ad and not amir:
+                bulunamayan.append(f"{amir_ad} (birim amiri olarak)")
+            con.execute("""UPDATE personel SET gorev=coalesce(%s, gorev), birim=coalesce(%s, birim), eposta=coalesce(%s, eposta),
+                           kademe=%s, birim_sorumlusu_id=%s WHERE id=%s""",
+                        (deger(r, k_gorev), deger(r, k_birim), deger(r, k_eposta), kademe,
+                         amir["id"] if amir and amir["id"] != p["id"] else None, p["id"]))
+            islenen += 1
+    mesaj = f"{islenen} personelin birim bilgisi güncellendi."
+    if bulunamayan:
+        return RedirectResponse("/personel?tamam=" + quote(mesaj) + "&hata=" + quote("Eşleşmeyen adlar: " + ", ".join(bulunamayan)), 303)
+    return RedirectResponse("/personel?tamam=" + quote(mesaj), 303)
 
 
 @router.get("/personel/excel")
@@ -451,7 +541,8 @@ async def personel_kaydet(request: Request):
              birim_sorumlusu_id=int(f["birim_sorumlusu_id"]) if f.get("birim_sorumlusu_id") else None,
              telefon=(f.get("telefon") or "").strip() or None, eposta=(f.get("eposta") or "").strip() or None,
              adres=(f.get("adres") or "").strip() or None, izin_duzeltme=sayi_(f.get("izin_duzeltme")) or 0,
-             aktif=f.get("aktif") == "on", ayrilis_tarihi=tarih_(f.get("ayrilis_tarihi")), notlar=(f.get("notlar") or "").strip() or None)
+             aktif=f.get("aktif") == "on", ayrilis_tarihi=tarih_(f.get("ayrilis_tarihi")), notlar=(f.get("notlar") or "").strip() or None,
+             kademe=f.get("kademe") if f.get("kademe") in KADEME else "personel")
     if not v["ad_soyad"] or not v["ise_giris"]:
         return RedirectResponse(f"/personel/{pid}/duzenle" if pid else "/personel/yeni", 303)
     if pid and v["birim_sorumlusu_id"] == pid:
@@ -600,7 +691,7 @@ async def ayarlar_kaydet(request: Request):
     yetki(request, "yonetici")
     f = await request.form()
     with pool.connection() as con:
-        for k in ("kurum_adi", "mudur_unvan", "mudur_adi", "hatirlatma_eposta", "on_yazi"):
+        for k in ("kurum_adi", "mudur_unvan", "mudur_adi", "hatirlatma_eposta", "on_yazi", "on_yazi_mudur"):
             con.execute("INSERT INTO ayar (anahtar, deger) VALUES (%s,%s) ON CONFLICT (anahtar) DO UPDATE SET deger=EXCLUDED.deger",
                         (k, (f.get(k) or "").replace("\r\n", "\n").strip()))
     return RedirectResponse("/ayarlar?tamam=1", 303)
@@ -624,6 +715,8 @@ def idari_ozet(y: dict, u: dict) -> dict:
         o["asistan"] = q1("SELECT count(*) AS n FROM izin WHERE durum='asistan'")["n"]
     if y.get("mudur") or y.get("asistan"):
         o["mudur"] = q1("SELECT count(*) AS n FROM izin WHERE durum='mudur'")["n"]
+    if y.get("asistan"):
+        o["yk"] = q1("SELECT count(*) AS n FROM izin WHERE durum='yk'")["n"]
     if y.get("personel"):
         o["izinde"] = q("""SELECT p.ad_soyad, i.bitis, i.tur FROM izin i JOIN personel p ON p.id=i.personel_id WHERE i.durum='onaylandi'
                            AND i.baslangic <= current_date AND coalesce(i.bitis, i.baslangic) >= current_date ORDER BY p.ad_soyad""")

@@ -4,7 +4,7 @@
 <div class="head">
   <div><div class="small"><a href="/personel">← Personel</a></div>
     <h1 style="margin-top:6px">{{ p.ad_soyad }}{% if not p.aktif %} <span class="tag">ayrıldı</span>{% endif %}</h1>
-    <p>{{ p.gorev or 'Görev belirtilmemiş' }}{% if p.birim %} · {{ p.birim }}{% endif %} · Birim sorumlusu: {{ p.sorumlu_ad or '—' }}</p></div>
+    <p>{{ p.gorev or 'Görev belirtilmemiş' }}{% if p.birim %} · {{ p.birim }}{% endif %} · {{ KADEME[p.kademe] }} · Birim amiri: {{ p.sorumlu_ad or '—' }}</p></div>
   <div class="actions"><a class="btn" href="/personel/{{ p.id }}/duzenle">Düzenle</a></div>
 </div>
 {% include "_izin_bakiye.html" %}

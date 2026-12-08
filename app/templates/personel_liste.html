@@ -15,7 +15,7 @@
   <tbody>{% for r in rows %}<tr>
     <td><a href="/personel/{{ r.id }}"><b>{{ r.ad_soyad }}</b></a>{% if not r.aktif %} <span class="tag">ayrıldı</span>{% endif %}
       {% if r.izinde %} <span class="pill uyari">bugün izinde</span>{% endif %}</td>
-    <td>{{ r.gorev or '' }}</td>
+    <td>{{ r.gorev or '' }}{% if r.kademe != 'personel' %} <span class="tag">{{ KADEME[r.kademe] }}</span>{% endif %}{% if r.birim %}<div class="small">{{ r.birim }}</div>{% endif %}</td>
     <td class="nw">{{ r.ise_giris|tarih }}</td>
     <td class="n">{{ r.o.kidem }} yıl</td>
     <td class="n">{{ r.o.hak|gun }}</td>
@@ -27,5 +27,9 @@
     <td><a class="small" href="/personel/{{ r.id }}">Aç</a></td>
   </tr>{% else %}<tr><td colspan="10" class="sub">Personel kaydı yok. Excel'den aktarın ya da yeni personel ekleyin.</td></tr>{% endfor %}</tbody>
 </table></div>
+<details class="card" style="margin-top:16px"><summary><b>Birim yapısını Excel'den yükle</b> <span class="small">(görev, birim, birim amiri, kademe, e-posta)</span></summary>
+  <form method="post" action="/personel/birim-excel" enctype="multipart/form-data" class="inline-form" style="margin-top:12px">
+    <input type="file" name="dosya" accept=".xlsx" required><button class="btn pri">Yükle</button>
+    <span class="small">"Personel birim amirleri" Excel şablonu; adlar portaldaki adlarla eşleştirilir.</span></form></details>
 <p class="small" style="margin-top:10px">Hak ediş: 1–5. yıl 14 gün, 6–14. yıl 20 gün, 15. yıl ve sonrası 26 gün; hak ediş tarihinde 50 yaş ve üzeri olanlara 26 gün. Turuncu: 60 günden fazla birikmiş izin.</p>
 {% endblock %}

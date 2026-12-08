@@ -210,7 +210,7 @@ svg.chart .bar:hover .fill { fill: var(--accent); }
 .nav-grup:not([open]) > summary::after { transform: rotate(-90deg); }
 .nav-grup > summary:hover { color: #fff; }
 .nav a span { flex: 1; }
-.pill.s-birim, .pill.s-asistan, .pill.s-mudur { background: var(--warn-soft); color: var(--warn); }
+.pill.s-birim, .pill.s-asistan, .pill.s-mudur, .pill.s-yk { background: var(--warn-soft); color: var(--warn); }
 .pill.s-onaylandi, .pill.iyi { background: var(--ok-soft); color: var(--ok); }
 .pill.s-reddedildi, .pill.kotu { background: var(--bad-soft); color: var(--bad); }
 .pill.s-iptal, .pill.kapali { background: #eceeea; color: var(--muted); }

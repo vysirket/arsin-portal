@@ -14,7 +14,9 @@
     </div></div>
   <div class="card"><h2>İzin ön yazısı şablonu</h2>
     <p class="small" style="margin-top:-6px">Kullanılabilecek alanlar: {ad_soyad} {gorev} {tur} {bas} {bit} {gun} {bugun} {kalan_once} {kalan_sonra} {neden} {birim_sorumlusu}</p>
-    <textarea name="on_yazi" style="width:100%;min-height:200px">{{ a.on_yazi or '' }}</textarea></div>
+    <textarea name="on_yazi" style="width:100%;min-height:200px">{{ a.on_yazi or '' }}</textarea>
+    <h3 style="margin-top:16px">Bölge Müdürü izni için (Yönetim Kurulu Başkanlığına)</h3>
+    <textarea name="on_yazi_mudur" style="width:100%;min-height:160px">{{ a.on_yazi_mudur or '' }}</textarea></div>
   <div class="card"><h2>Sözleşme hatırlatmaları</h2>
     <label class="f">Günlük hatırlatma e-postası alıcıları (virgülle ayırın)<input type="text" name="hatirlatma_eposta" value="{{ a.hatirlatma_eposta or '' }}"></label>
     <p class="small">E-posta sunucusu: {{ '<b>tanımlı</b>'|safe if smtp else 'tanımlı değil – sunucudaki .env dosyasına SMTP bilgileri girilmeli. Hatırlatmalar yine de portalda görünür.' }}</p></div>

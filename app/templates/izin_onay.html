@@ -14,7 +14,7 @@
 </table></div>
 {% endmacro %}
 {% block icerik %}
-<div class="head"><div><h1>İzin onayları</h1><p>Akış: Personel → Birim sorumlusu → Yönetici asistanı (form + ön yazı) → Müdür</p></div></div>
+<div class="head"><div><h1>İzin onayları</h1><p>Akış: Birim amiri talebi açar (ya da personel açar, birim amiri onaylar) → Yönetici asistanı (form + ön yazı) → Bölge Müdürü. Bölge Müdürünün izni Yönetim Kurulu onayına gider.</p></div></div>
 <div class="stack">
   {% if yetki.birim_onay %}
   <div class="card"><h2>Birim sorumlusu onayınızı bekleyenler <span class="pill s-birim">{{ kuyruk.birim|length }}</span></h2>
@@ -28,6 +28,11 @@
   {% if yetki.mudur or yetki.asistan %}
   <div class="card"><h2>Müdür onayında <span class="pill s-mudur">{{ kuyruk.mudur|length }}</span></h2>
     {{ tablo(kuyruk.mudur, 'Müdür onayında bekleyen talep yok.') }}</div>
+  {% endif %}
+  {% if yetki.asistan or yetki.mudur %}
+  <div class="card"><h2>Yönetim Kurulu onayında (Bölge Müdürü izni) <span class="pill s-yk">{{ kuyruk.yk|length }}</span></h2>
+    <p class="small" style="margin-top:-6px">Yönetim Kurulu kararı ya da imzalı evrak gelince izin kaydını açıp onayı işleyin.</p>
+    {{ tablo(kuyruk.yk, 'Yönetim Kurulu onayında bekleyen talep yok.') }}</div>
   {% endif %}
   {% if son %}
   <div class="card"><h2>Son sonuçlananlar</h2>

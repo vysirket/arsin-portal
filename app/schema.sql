@@ -406,3 +406,19 @@ ALTER TABLE sozlesme_odeme ADD COLUMN IF NOT EXISTS para_birimi text;
 ALTER TABLE sozlesme_odeme ADD COLUMN IF NOT EXISTS kur         numeric(14,4);     -- dövizli ödemede ödeme günü kuru
 ALTER TABLE sozlesme_odeme ADD COLUMN IF NOT EXISTS odenen_tl   numeric(16,2);
 UPDATE sozlesme_odeme o SET para_birimi = s.para_birimi FROM sozlesme s WHERE s.id = o.sozlesme_id AND o.para_birimi IS NULL;
+
+-- ===================== v6: birim amiri talep açar, müdür izni Yönetim Kurulu onayına =====================
+ALTER TABLE personel ADD COLUMN IF NOT EXISTS kademe text NOT NULL DEFAULT 'personel';
+DO $$ BEGIN
+  ALTER TABLE personel DROP CONSTRAINT IF EXISTS personel_kademe_check;
+  ALTER TABLE personel ADD CONSTRAINT personel_kademe_check CHECK (kademe IN ('personel','birim_amiri','mudur'));
+  ALTER TABLE izin DROP CONSTRAINT IF EXISTS izin_durum_check;
+  ALTER TABLE izin ADD CONSTRAINT izin_durum_check CHECK (durum IN ('birim','asistan','mudur','yk','onaylandi','reddedildi','iptal'));
+END $$;
+INSERT INTO ayar (anahtar, deger) VALUES
+ ('on_yazi_mudur', 'Bölge Müdürümüz {ad_soyad}, {bas} – {bit} tarihleri arasında {gun} iş günü yıllık ücretli izin kullanmak istemektedir.
+
+Bölge Müdürümüzün {bugun} tarihi itibarıyla {kalan_once} gün yıllık izin hakkı bulunmakta olup talep edilen izin kullanıldığında {kalan_sonra} gün izin hakkı kalacaktır.
+
+İlgili yıllık izin talep formu ekte sunulmuştur. Bilgilerinize ve onaylarınıza arz ederim.')
+ON CONFLICT (anahtar) DO NOTHING;

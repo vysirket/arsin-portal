@@ -13,10 +13,11 @@ kullanmak istiyorum.{% if donus %} (İşe dönüş: {{ donus|tarih }}){% endif %
 <p><b>Telefon:</b> {{ i.izin_telefonu or i.telefon or '' }}</p>
 
 <div class="bolum">
-  <p><b>Birim Sorumlusu</b>
-    <span class="kutu {{ 'x' if i.birim_zamani and i.durum != 'reddedildi' or (i.birim_zamani and i.mudur_zamani) }}"></span> Uygundur
-    <span class="kutu {{ 'x' if i.durum == 'reddedildi' and i.birim_zamani and not i.mudur_zamani }}"></span> Uygun Değildir</p>
-  <div class="imza"><div></div><div><span class="b">{{ i.birim_onaylayan or i.sorumlu_ad or '' }}</span><br>Adı-Soyadı / İmza<div class="cizgi"></div></div></div>
+  <p><b>{{ 'Yönetim Kurulu Başkanı' if i.kademe == 'mudur' else 'Birim Sorumlusu' }}</b>
+    {% if i.kademe == 'mudur' %}<span class="kutu {{ 'x' if i.durum == 'onaylandi' }}"></span> Uygundur
+    <span class="kutu {{ 'x' if i.durum == 'reddedildi' }}"></span> Uygun Değildir{% else %}<span class="kutu {{ 'x' if i.birim_zamani and i.durum != 'reddedildi' or (i.birim_zamani and i.mudur_zamani) }}"></span> Uygundur
+    <span class="kutu {{ 'x' if i.durum == 'reddedildi' and i.birim_zamani and not i.mudur_zamani }}"></span> Uygun Değildir{% endif %}</p>
+  <div class="imza"><div></div><div><span class="b">{{ '' if i.kademe == 'mudur' else (i.birim_onaylayan or i.sorumlu_ad or '') }}</span><br>Adı-Soyadı / İmza<div class="cizgi"></div></div></div>
 </div>
 
 <div class="bolum">

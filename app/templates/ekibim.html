@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Ekibimin izinleri{% endblock %}
+{% block icerik %}
+<div class="head"><div><h1>Ekibimin izinleri</h1>
+  <p>Ekibinizdeki personelin izin bakiyeleri. Saha personelinin izin talebini buradan siz açarsınız; açtığınız talep birim onayınız verilmiş olarak doğrudan yönetici asistanına gider.</p></div></div>
+<div class="grid g-main">
+  <div class="stack">
+    <div class="card tw" style="padding:0"><table class="t">
+      <thead><tr><th>Ad Soyad</th><th>Görev</th><th class="n">Kalan</th><th class="n">Onayda</th><th>Sonraki hak ediş</th></tr></thead>
+      <tbody>{% for r in ekip %}<tr>
+        <td><b>{{ r.ad_soyad }}</b>{% if r.izinde %} <span class="pill uyari">bugün izinde</span>{% endif %}</td>
+        <td class="small">{{ r.gorev or '' }}</td>
+        <td class="n"><b>{{ r.o.kalan|gun }}</b> gün</td>
+        <td class="n">{{ r.o.bekleyen|gun if r.o.bekleyen else '' }}</td>
+        <td class="small nw">{{ r.o.sonraki_tarih|tarih }} · +{{ r.o.sonraki_gun }}</td>
+      </tr>{% else %}<tr><td colspan="5" class="sub">Size bağlı personel tanımlı değil.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <div class="card"><h2>Ekibin son ve bekleyen izinleri</h2>
+      <div class="tw" style="border:0"><table class="t">
+        <thead><tr><th>Personel</th><th>Tarih</th><th>Tür</th><th class="n">Gün</th><th>Durum</th><th></th></tr></thead>
+        <tbody>{% for i in izinler %}<tr>
+          <td>{{ i.ad_soyad }}</td>
+          <td class="nw">{{ i.baslangic|tarih }}{% if i.bitis and i.bitis != i.baslangic %} – {{ i.bitis|tarih }}{% endif %}</td>
+          <td>{{ IZIN_TURLERI[i.tur] }}</td><td class="n">{{ i.gun|gun }}</td>
+          <td><span class="pill s-{{ i.durum }}">{{ IZIN_DURUM[i.durum] }}</span></td>
+          <td><a class="small" href="/izin/{{ i.id }}">Aç</a></td>
+        </tr>{% else %}<tr><td colspan="6" class="sub">Kayıt yok.</td></tr>{% endfor %}</tbody>
+      </table></div></div>
+  </div>
+  <div class="card"><h2>Ekibim adına izin talebi</h2>
+    {% set form_personel = none %}{% include "_izin_talep_form.html" %}</div>
+</div>
+{% endblock %}

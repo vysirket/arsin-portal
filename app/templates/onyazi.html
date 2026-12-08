@@ -16,7 +16,7 @@ body { font-family: "Times New Roman", Times, serif; font-size: 12pt; margin: 0;
   <p class="orta b">T.C.<br>{{ kurum or 'TRABZON ARSİN ORGANİZE SANAYİ BÖLGESİ' }}<br>Bölge Müdürlüğü</p>
   <p style="display:flex;justify-content:space-between;margin-top:10mm"><span>Sayı: {{ i.evrak_sayi or '..........' }}</span><span>{{ bugun|tarih }}</span></p>
   <p>Konu: {{ IZIN_TURLERI[i.tur] }} talebi – {{ i.ad_soyad }}</p>
-  <p class="orta b" style="margin-top:10mm">BÖLGE MÜDÜRLÜĞÜNE</p>
+  <p class="orta b" style="margin-top:10mm">{{ 'TRABZON ARSİN ORGANİZE SANAYİ BÖLGESİ<br>YÖNETİM KURULU BAŞKANLIĞI’NA'|safe if yk else 'BÖLGE MÜDÜRLÜĞÜNE' }}</p>
   <div class="metin" contenteditable="true">{{ metin }}</div>
   <p class="sag" style="margin-top:16mm"><span class="b">{{ hazirlayan }}</span><br>Yönetici Asistanı</p>
   <p style="margin-top:14mm">Ek: {{ 'Yıllık İzin Talep Formu (FR.27)' if i.tur=='yillik' else 'Mazeret İzin Formu (FR.28)' }}</p>
