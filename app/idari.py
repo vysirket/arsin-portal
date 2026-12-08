@@ -31,8 +31,10 @@ IZIN_DURUM = {"birim": "Birim amiri onayında", "asistan": "Bölge müdürü ona
               "yk": "Yönetim Kurulu onayında", "evrak": "Onaylandı · imzalı evrak bekleniyor",
               "onaylandi": "Onaylandı", "reddedildi": "Reddedildi", "iptal": "İptal edildi"}
 BEKLEYEN = ("birim", "asistan", "mudur", "yk", "evrak")
+EVRAK_TURU = {"form": "İmzalı izin formu (FR.27 / FR.28)", "dilekce": "İmzalı dilekçe", "form_dilekce": "İmzalı form + dilekçe (tek dosya)",
+              "yk": "Yönetim Kurulu kararı", "diger": "Diğer"}
 
-tpl.env.globals.update(IZIN_TURLERI=IZIN_TURLERI, IZIN_DURUM=IZIN_DURUM, KADEME=KADEME)
+tpl.env.globals.update(IZIN_TURLERI=IZIN_TURLERI, IZIN_DURUM=IZIN_DURUM, KADEME=KADEME, EVRAK_TURU=EVRAK_TURU)
 tpl.env.filters["gun"] = lambda v: ("" if v is None or isinstance(v, Undefined) else (f"{float(v):g}".replace(".", ",")))
 
 
@@ -419,7 +421,8 @@ async def izin_belge(request: Request, iid: int):
     if not dosyalar:
         return RedirectResponse(geri.replace("#", f"{ayr}hata=" + quote("Dosya seçilmedi.") + "#", 1), 303)
     for d in dosyalar:
-        hata = belge_kaydet("izin", iid, d, form.get("aciklama") or "İmzalı izin evrakı", kim, "imzali")
+        tur = form.get("evrak_turu") if form.get("evrak_turu") in EVRAK_TURU else "form"
+        hata = belge_kaydet("izin", iid, d, form.get("aciklama") or EVRAK_TURU[tur], kim, tur)
         if hata:
             return RedirectResponse(geri.replace("#", f"{ayr}hata=" + quote(f"{d.filename}: {hata}") + "#", 1), 303)
     with pool.connection() as con:

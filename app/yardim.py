@@ -92,8 +92,9 @@ YARDIM: dict[str, dict] = {
     ]},
     "izin_evrak": {"baslik": "İmzalı izin evrakı", "ozet": "Sekreteryanın taranmış imzalı izin evraklarını ilgili izne yüklediği ekran.", "ogeler": [
         O((".kisi-secici", "", "Personel seçimi", "Kişiye tıklayın. Turuncu sayı, evrakı henüz yüklenmemiş onaylı izin adedidir.")),
-        O(("table.evrak", "", "İzin listesi", "Kişinin tüm izinleri; evrakı eksik olanlar açık sarı satırdadır.")),
-        O((".evrak-form", "", "Evrak yükle", "Dosya(ları) seçip 'Yükle'ye basın; evrak o izne bağlanır. Bekleyen izinde 'onayı tamamla' işaretliyse izin onaylanır.")),
+        O(("table.evrak", "", "İzin listesi", "Kişinin tüm izinleri; evrakı eksik olanlar açık sarı satırdadır, eksik olan evrak (form / dilekçe) turuncu yazılır.")),
+        O(("table.evrak a.btn", "Dilekçe", "Yazdır", "Dilekçeyi ve FR.27 / FR.28 formunu doldurulmuş olarak yazdırır; ıslak imza için kullanılır.")),
+        O((".evrak-form", "", "Evrak yükle", "Evrak türünü (imzalı form, dilekçe, YK kararı…) seçin, dosyayı seçip 'Yükle'ye basın; evrak o izne bağlanır. 'Onayı tamamla' işaretliyse izin onaylanır.")),
         O(("details summary", "Listede olmayan", "Listede olmayan izin", "Kâğıtta olup sistemde olmayan eski bir izni önce ekleyin, sonra evrakını yükleyin.")),
     ]},
     "izin_formlari": {"baslik": "İzin formları", "ozet": "Dilekçe, FR.27 ve FR.28'in ekranda düzenlendiği yer. Kaydedilen düzen sonraki tüm formlarda kullanılır.", "ogeler": [

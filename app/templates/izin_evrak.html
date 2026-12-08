@@ -2,7 +2,7 @@
 {% block title %}İmzalı izin evrakı{% endblock %}
 {% block icerik %}
 <div class="head"><div><h1>İmzalı izin evrakı</h1>
-  <p>Personeli seçin; her iznin yanındaki "Evrak yükle" ile taranmış imzalı formu o izne ekleyin. Excel'den aktarılan eski izinlere de evrak eklenebilir.</p></div></div>
+  <p>Personeli seçin. Her iznin yanından dilekçe ve formu yazdırın, ıslak imzalatın; taranmış hâlini türünü seçerek o izne yükleyin. Eksik evrak turuncu yazılır. Excel'den gelen eski izinlere de evrak eklenebilir.</p></div></div>
 <div class="kisi-secici card">
   {% for birim, kisiler_ in gruplar %}
   <div class="satir"><span class="grup">{{ birim }}</span>
@@ -16,20 +16,29 @@
 <div class="secili-baslik"><h2>{{ p.ad_soyad }}</h2><span class="small">{{ p.gorev or '' }}{% if p.birim %} · {{ p.birim }}{% endif %} · {{ izinler|length }} izin kaydı</span>
   <a class="btn sm" href="/izinlerim?k={{ p.id }}" style="margin-left:auto">İzin özeti</a></div>
 <div class="card tw" style="padding:0"><table class="t evrak">
-  <thead><tr><th>Tarih</th><th>Tür</th><th class="n">Gün</th><th>Durum</th><th>Yüklü evrak</th><th style="width:340px">Evrak yükle</th></tr></thead>
-  <tbody>{% for i in izinler %}{% set bl = belge_map.get(i.id, []) %}<tr id="i{{ i.id }}" class="{{ 'eksik' if i.durum == 'onaylandi' and not bl }}">
+  <thead><tr><th>Tarih</th><th>Tür</th><th class="n">Gün</th><th>Durum</th><th>Yazdır</th><th>Yüklü evrak</th><th style="width:330px">Evrak yükle</th></tr></thead>
+  <tbody>{% for i in izinler %}{% set bl = belge_map.get(i.id, []) %}{% set turler = bl|map(attribute='tur')|list %}
+  {% set form_var = 'form' in turler or 'form_dilekce' in turler or 'imzali' in turler %}{% set dilekce_var = 'dilekce' in turler or 'form_dilekce' in turler %}
+  <tr id="i{{ i.id }}" class="{{ 'eksik' if i.durum in ['onaylandi','evrak','yk'] and not bl }}">
     <td class="nw"><a href="/izin/{{ i.id }}">{{ i.baslangic|tarih }}{% if i.bitis and i.bitis != i.baslangic %} – {{ i.bitis|tarih }}{% endif %}</a></td>
     <td>{{ IZIN_TURLERI[i.tur] }}<div class="small">{{ i.kaynak }}</div></td>
     <td class="n">{{ i.gun|gun }}</td>
     <td><span class="pill s-{{ i.durum }}">{{ IZIN_DURUM[i.durum] }}</span></td>
-    <td class="small">{% for b in bl %}<div>📎 <a href="/belge/{{ b.id }}?goster=1" target="_blank">{{ b.dosya_adi }}</a> <span class="muted">{{ b.yukleme|zaman }}</span></div>
-      {% else %}{% if i.durum == 'onaylandi' %}<span style="color:var(--warn)">Evrak yok</span>{% else %}—{% endif %}{% endfor %}</td>
+    <td class="nw"><a class="btn sm" href="/izin/{{ i.id }}/dilekce" target="_blank">Dilekçe</a>
+      <a class="btn sm" href="/izin/{{ i.id }}/form" target="_blank">{{ 'FR.27' if i.tur == 'yillik' else 'FR.28' }}</a></td>
+    <td class="small">{% for b in bl %}<div>📎 <a href="/belge/{{ b.id }}?goster=1" target="_blank">{{ EVRAK_TURU.get(b.tur, b.dosya_adi) if b.tur in EVRAK_TURU else b.dosya_adi }}</a>
+        <span class="muted">{{ b.yukleme|zaman }}</span></div>{% endfor %}
+      {% if i.kaynak == 'sistem' and i.durum in ['onaylandi','evrak','yk'] %}
+        {% if not form_var %}<div style="color:var(--warn)">• İmzalı form yok</div>{% endif %}
+        {% if not dilekce_var %}<div style="color:var(--warn)">• İmzalı dilekçe yok</div>{% endif %}
+      {% elif not bl and i.durum == 'onaylandi' %}<span style="color:var(--warn)">Evrak yok</span>{% elif not bl %}—{% endif %}</td>
     <td><form method="post" action="/izin/{{ i.id }}/belge" enctype="multipart/form-data" class="evrak-form">
       <input type="hidden" name="geri" value="evrak">
+      <select name="evrak_turu">{% for k, v in EVRAK_TURU.items() %}<option value="{{ k }}" {{ 'selected' if (k == 'form' and not form_var) or (k == 'dilekce' and form_var and not dilekce_var) }}>{{ v }}</option>{% endfor %}</select>
       <input type="file" name="dosya" multiple accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff" required>
-      {% if i.durum in ['evrak','yk'] %}<label class="cb small"><input type="checkbox" name="onayla" checked> Yükleyince onayı tamamla</label>{% endif %}
+      {% if i.durum in ['evrak','yk'] %}<label class="cb small"><input type="checkbox" name="onayla"> Evrak tamam, onayı tamamla</label>{% endif %}
       <button class="btn sm pri">Yükle</button></form></td>
-  </tr>{% else %}<tr><td colspan="6" class="sub">İzin kaydı yok.</td></tr>{% endfor %}</tbody></table></div>
+  </tr>{% else %}<tr><td colspan="7" class="sub">İzin kaydı yok.</td></tr>{% endfor %}</tbody></table></div>
 
 <details class="card" style="margin-top:16px"><summary><b>Listede olmayan bir izin için evrak mı var?</b> <span class="small">Önce izni onaylı olarak ekleyin, sonra evrakını yükleyin.</span></summary>
   <form method="post" action="/personel/{{ p.id }}/izin-ekle" class="form-grid" style="margin-top:12px;grid-template-columns:repeat(5,minmax(0,1fr))">
@@ -53,7 +62,8 @@
 .secili-baslik h2 { margin: 0; }
 .evrak tr.eksik td { background: #fffaf0; }
 .evrak-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.evrak-form input[type=file] { max-width: 220px; font-size: 12px; }
+.evrak-form input[type=file] { max-width: 210px; font-size: 12px; }
+.evrak-form select { font-size: 12.5px; padding: 4px 6px; max-width: 210px; }
 tr:target td { background: #e6f2ec !important; }
 </style>
 {% endblock %}

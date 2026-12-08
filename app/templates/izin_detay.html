@@ -90,13 +90,15 @@
 
     <div class="card" id="belgeler"><h2>Belgeler (imzalı evrak)</h2>
       {% for b in belgeler %}<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)">
-        <span>📎 <a href="/belge/{{ b.id }}?goster=1" target="_blank">{{ b.dosya_adi }}</a> <span class="small">{{ b.aciklama or '' }} · {{ b.yukleyen }} · {{ b.yukleme|zaman }}</span></span>
+        <span>📎 <a href="/belge/{{ b.id }}?goster=1" target="_blank">{{ b.dosya_adi }}</a> {% if b.tur in EVRAK_TURU %}<span class="tag">{{ EVRAK_TURU[b.tur] }}</span>{% endif %}
+          <span class="small">{{ b.yukleyen }} · {{ b.yukleme|zaman }}</span></span>
         {% if yetki.sekreterya %}<form method="post" action="/belge/{{ b.id }}/sil" onsubmit="return confirm('Belge silinsin mi?')"><button class="btn sm danger">Sil</button></form>{% endif %}
       </div>{% else %}<p class="empty">Henüz evrak yüklenmedi.</p>{% endfor %}
       {% if yetki.sekreterya or yetki.asistan %}
       <form method="post" action="/izin/{{ i.id }}/belge" enctype="multipart/form-data" class="form-grid" style="margin-top:14px;grid-template-columns:1fr 1fr">
         <label class="f">Taranmış evrak (PDF / resim, birden çok seçilebilir)<input type="file" name="dosya" multiple required accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff"></label>
-        <label class="f">Açıklama<input type="text" name="aciklama" placeholder="ör. İmzalı FR.27 ve dilekçe"></label>
+        <label class="f">Evrak türü<select name="evrak_turu">{% for k, v in EVRAK_TURU.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+        <label class="f" style="grid-column:span 2">Açıklama (isteğe bağlı)<input type="text" name="aciklama"></label>
         {% if i.durum in ['evrak','yk'] and yetki.sekreterya %}
         <label class="cb" style="grid-column:span 2"><input type="checkbox" name="onayla" checked> Yükledikten sonra onayı tamamla (izin <b>onaylandı</b> olur)</label>{% endif %}
         <div><button class="btn pri">Yükle</button></div>
