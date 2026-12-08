@@ -484,3 +484,11 @@ DO $$ BEGIN
 END $$;
 -- şablon yapısı değiştiğinde eski kayıtlar kullanılmaz (geçmişte kalır)
 ALTER TABLE form_sablon ADD COLUMN IF NOT EXISTS surum integer NOT NULL DEFAULT 1;
+
+-- ===================== v10: amiri Bölge Müdürü olanlarda tek onay =====================
+-- Birim amiri aşamasında bekleyen ve amiri Bölge Müdürü olan talepler doğrudan müdür onayına alınır
+UPDATE izin i SET durum='mudur'
+FROM personel p
+WHERE p.id=i.personel_id AND i.durum='birim' AND p.birim_sorumlusu_id IS NOT NULL
+  AND EXISTS (SELECT 1 FROM personel a WHERE a.id=p.birim_sorumlusu_id AND (a.kademe='mudur'
+              OR EXISTS (SELECT 1 FROM kullanici k WHERE k.personel_id=a.id AND k.aktif AND k.izin_rol='mudur')));

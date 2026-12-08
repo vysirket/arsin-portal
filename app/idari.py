@@ -81,6 +81,14 @@ def sayi_(v):
         return None
 
 
+def mudur_mu(personel_id: int | None) -> bool:
+    """Personel Bölge Müdürü mü? (personel kademesi ya da bağlı kullanıcı hesabının müdür rolü)"""
+    if not personel_id:
+        return False
+    return bool(q1("""SELECT 1 AS x FROM personel p WHERE p.id=%s AND (p.kademe='mudur' OR EXISTS
+                      (SELECT 1 FROM kullanici k WHERE k.personel_id=p.id AND k.aktif AND k.izin_rol='mudur'))""", (personel_id,)))
+
+
 def personel_durumu(pid: int) -> tuple[dict, dict]:
     p = q1("SELECT p.*, s.ad_soyad AS sorumlu_ad FROM personel p LEFT JOIN personel s ON s.id=p.birim_sorumlusu_id WHERE p.id=%s", (pid,))
     if not p:
@@ -303,8 +311,7 @@ async def izin_talep(request: Request):
     # Talebi birim amiri açtıysa birim onayı verilmiş sayılır; birim sorumlusu yoksa (birim amirleri, müdür) doğrudan asistana gider
     if p["kademe"] == "mudur":
         durum = "yk"                      # Bölge Müdürünün izni Yönetim Kurulu onayına
-    elif p["birim_sorumlusu_id"] and not amiri and \
-            (q1("SELECT kademe FROM personel WHERE id=%s", (p["birim_sorumlusu_id"],)) or {}).get("kademe") != "mudur":
+    elif p["birim_sorumlusu_id"] and not amiri and not mudur_mu(p["birim_sorumlusu_id"]):
         durum = "birim"                   # birim amiri onaylayacak (amiri Bölge Müdürüyse bu aşama atlanır)
     else:
         durum = "mudur"                   # amiri açtıysa ya da kişi birim amiriyse doğrudan Bölge Müdürüne
@@ -376,7 +383,12 @@ async def izin_islem(request: Request, iid: int):
         if kendi and islem not in ("iptal",):
             return RedirectResponse(f"/izin/{iid}?hata=" + quote("Kendi izin talebinizi onaylayamazsınız."), 303)
         if islem in ("birim_uygun", "birim_red") and i["durum"] == "birim" and (sorumlu or y["yonetici"]):
-            if islem == "birim_uygun":
+            if islem == "birim_uygun" and y["mudur"]:
+                # Birim onayını Bölge Müdürü veriyorsa tek onay yeterli: doğrudan sekreteryaya
+                con.execute("UPDATE izin SET durum='evrak', birim_onaylayan=%s, birim_zamani=now(), mudur_onaylayan=%s, mudur_zamani=now() WHERE id=%s",
+                            (kim, kim, iid))
+                yeni, log = "evrak", "Bölge Müdürü onayladı (tek onay); imzalı evrak için sekreteryaya düştü"
+            elif islem == "birim_uygun":
                 con.execute("UPDATE izin SET durum='mudur', birim_onaylayan=%s, birim_zamani=now() WHERE id=%s", (kim, iid))
                 yeni, log = "mudur", "Birim amiri: Uygundur"
             else:
@@ -490,7 +502,7 @@ def form_degerleri(i: dict, p: dict, dagilim: list, asan: float, donus) -> dict:
     mudur_gecti = i["durum"] in ("evrak", "onaylandi") or (i["durum"] == "reddedildi" and i.get("mudur_zamani"))
     amir = q1("SELECT ad_soyad, gorev, kademe FROM personel WHERE id=%s", (p["birim_sorumlusu_id"],)) if p.get("birim_sorumlusu_id") else None
     # Birim amiri imzası yalnız birim amirine bağlı personelde; birim amirlerinin (ya da amiri müdür olanların) formunda yalnız Bölge Müdürü imzalar
-    amir_var = bool(amir) and amir["kademe"] != "mudur" and p.get("kademe") == "personel"
+    amir_var = bool(amir) and amir["kademe"] != "mudur" and p.get("kademe") == "personel" and not mudur_mu(p.get("birim_sorumlusu_id"))
     if mudur_izni:
         amir_imza = ""
         mudur_imza = izin_form.imza_blogu("ONAY — YÖNETİM KURULU BAŞKANI", "", "", i["durum"] == "onaylandi", i["durum"] == "reddedildi", son=True)
