@@ -141,7 +141,8 @@ def sozlesmeler(request: Request):
     params = dict(request.query_params)
     with pool.connection() as con:
         h = hatirlatma.ozet(con)
-    return sayfa(request, "sozlesmeler.html", rows=sozlesme_listesi(params), f=params, h=h, aktif="sozlesmeler")
+    aktif = {"yaklasan": "soz_yaklasan", "geciken": "soz_geciken", "kapali": "soz_kapali"}.get(params.get("durum"), "sozlesmeler")
+    return sayfa(request, "sozlesmeler.html", rows=sozlesme_listesi(params), f=params, h=h, aktif=aktif)
 
 
 @router.get("/sozlesmeler/excel")
@@ -163,7 +164,7 @@ def sozlesmeler_excel(request: Request):
 def sozlesme_yeni(request: Request):
     yetki(request, "sozlesme")
     s = {"taraf_turu": "tedarikci", "para_birimi": "TL", "hatirlatma_gun": 30, "durum": "aktif", "odeme_yonu": "odeme"}
-    return sayfa(request, "sozlesme_duzenle.html", s=s, kalemler=[], firmalar=q("SELECT id, unvan FROM firma ORDER BY unvan"), aktif="sozlesmeler")
+    return sayfa(request, "sozlesme_duzenle.html", s=s, kalemler=[], firmalar=q("SELECT id, unvan FROM firma ORDER BY unvan"), aktif="soz_yeni")
 
 
 @router.get("/sozlesmeler/{sid}", response_class=HTMLResponse)
