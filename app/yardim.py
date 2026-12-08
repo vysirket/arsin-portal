@@ -80,7 +80,7 @@ YARDIM: dict[str, dict] = {
         O((".alert-box", "Birim amiri", "Birim amiri kararı", "Birim amiri 'Uygundur' ya da 'Uygun değildir' der; ret gerekçesi yazılabilir.")),
         O((".alert-box", "Bölge Müdürü kararı", "Bölge Müdürü kararı", "Onaylanınca izin imzalı evrak için sekreteryaya düşer.")),
         O((".alert-box", "Sekreterya", "Sekreterya", "Dilekçe ve formu yazdırıp ıslak imzalatın, taranmış evrakı yükleyin, sonra onayı tamamlayın. Evrak yüklenmeden tamamlanamaz.")),
-        O(("#belgeler", "", "Belgeler", "İzne bağlı taranmış imzalı evraklar; tıklayınca açılır.")),
+        O(("#belgeler", "", "Belgeler", "İzne bağlı taranmış imzalı evraklar; tıklayınca açılır. Evrakı yalnız Bölge Müdürü silebilir; evrak yüklü izin, evrak silinmeden iptal edilemez.")),
         O(("h2", "İşlem geçmişi", "İşlem geçmişi", "Kim, ne zaman, hangi işlemi yaptı.")),
     ]},
     "izin_onay": {"baslik": "İzin onayları", "ozet": "Sizin işlem yapmanız gereken izin talepleri. Sol menüdeki turuncu sayı buradaki bekleyenlerin toplamıdır.", "ogeler": [

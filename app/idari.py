@@ -640,7 +640,8 @@ def belge_sil(request: Request, bid: int):
     b = q1("SELECT * FROM belge WHERE id=%s", (bid,))
     if not b:
         raise HTTPException(404)
-    yetki(request, "asistan" if b["tablo"] == "izin" else "sozlesme")
+    # İzin evrakını yalnız Bölge Müdürü silebilir; sözleşme belgelerini sözleşme yetkilisi
+    yetki(request, "mudur" if b["tablo"] == "izin" else "sozlesme")
     tam = os.path.realpath(os.path.join(BELGE_DIZINI, b["yol"]))
     if tam.startswith(os.path.realpath(BELGE_DIZINI)) and os.path.exists(tam):
         os.remove(tam)

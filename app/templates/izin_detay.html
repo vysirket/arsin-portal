@@ -81,7 +81,7 @@
       <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
         {% if belgeler %}
           <p class="small" style="color:var(--warn);margin:0">🔒 Bu izne {{ belgeler|length }} evrak yüklenmiş. İzni iptal etmek için önce yüklenen evraklar sistemden silinmelidir
-            {% if not yetki.sekreterya %}(evrak silme sekreteryadadır){% endif %}.</p>
+            {% if not yetki.mudur %}(evrakı yalnız Bölge Müdürü silebilir){% endif %}.</p>
         {% else %}
           <form method="post" action="/izin/{{ i.id }}/islem" class="inline-form" onsubmit="return confirm('İzin iptal edilsin mi? Bu işlem geri alınamaz.')">
             <input type="text" name="not" placeholder="İptal gerekçesi" required style="min-width:240px">
@@ -96,8 +96,9 @@
       {% for b in belgeler %}<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)">
         <span>📎 <a href="/belge/{{ b.id }}?goster=1" target="_blank">{{ b.dosya_adi }}</a> {% if b.tur in EVRAK_TURU %}<span class="tag">{{ EVRAK_TURU[b.tur] }}</span>{% endif %}
           <span class="small">{{ b.yukleyen }} · {{ b.yukleme|zaman }}</span></span>
-        {% if yetki.sekreterya %}<form method="post" action="/belge/{{ b.id }}/sil" onsubmit="return confirm('Evrak sistemden silinsin mi? Silme işlemi izin geçmişine yazılır.')"><button class="btn sm danger">Sil</button></form>{% endif %}
+        {% if yetki.mudur %}<form method="post" action="/belge/{{ b.id }}/sil" onsubmit="return confirm('Evrak sistemden silinsin mi? Silme işlemi izin geçmişine yazılır.')"><button class="btn sm danger">Sil</button></form>{% endif %}
       </div>{% else %}<p class="empty">Henüz evrak yüklenmedi.</p>{% endfor %}
+      {% if belgeler and not yetki.mudur %}<p class="small" style="margin:6px 0 0">Yüklenen evrakı yalnız Bölge Müdürü silebilir.</p>{% endif %}
       {% if (yetki.sekreterya or yetki.asistan) and not yuklenebilir %}
       <p class="small" style="color:var(--warn);margin-top:12px">🔒 Bölge Müdürü bu izni sistemden onaylamadan taranmış evrak yüklenemez.</p>
       {% elif yetki.sekreterya or yetki.asistan %}
