@@ -192,3 +192,11 @@ YARDIM: dict[str, dict] = {
 def ogeler(anahtar: str) -> list[dict]:
     y = YARDIM.get(anahtar) or {}
     return [{"no": n, "sec": s, "metin": m, "baslik": b, "aciklama": a} for n, (s, m, b, a) in enumerate(y.get("ogeler", []), 1)]
+
+
+def json_veri(anahtar: str) -> str:
+    """Sayfaya gömülecek rehber verisi (<script type=application/json> içinde güvenli)."""
+    import json
+    y = YARDIM[anahtar]
+    v = {"baslik": y["baslik"], "ozet": y["ozet"], "ogeler": ogeler(anahtar)}
+    return json.dumps(v, ensure_ascii=False).replace("</", "<\\/")

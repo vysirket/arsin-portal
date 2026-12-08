@@ -186,7 +186,7 @@ async function tcmbArtis(b){ const f=b.form; const j=await kurAl(f.dataset.pb, f
       <span class="nw"><a class="btn sm" href="/belge/{{ b.id }}">İndir</a>
         <form method="post" action="/belge/{{ b.id }}/sil" style="display:inline" onsubmit="return confirm('Belge silinsin mi?')"><button class="btn sm danger">Sil</button></form></span>
     </div>{% else %}<p class="empty">Henüz belge yüklenmedi.</p>{% endfor %}
-    <form method="post" action="/sozlesmeler/{{ s.id }}/belge" enctype="multipart/form-data" class="form-grid" style="margin-top:12px;grid-template-columns:1fr 1fr">
+    <form method="post" action="/sozlesmeler/{{ s.id }}/belge" enctype="multipart/form-data" class="form-grid" style="margin-top:12px;grid-template-columns:repeat(2,minmax(0,1fr))">
       <label class="f" style="grid-column:span 2">Taranmış sözleşme / ek (PDF veya fotoğraf, birden çok seçilebilir)<input type="file" name="dosyalar" multiple required accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,.doc,.docx,.xls,.xlsx"></label>
       <label class="f">Tür<select name="tur">{% for k, v in BELGE_TURU.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
       <label class="f">Açıklama<input type="text" name="aciklama"></label>

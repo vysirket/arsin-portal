@@ -22,15 +22,10 @@
     {{ adim('Birim amiri', i.birim_onaylayan or i.sorumlu_ad, i.birim_zamani,
             'bad' if red and i.birim_zamani and not i.mudur_zamani else ('done' if i.birim_zamani else ('now' if i.durum == 'birim' else ''))) }}
   {% endif %}
-  {% if mudur_izni %}
-    {{ adim('Yönetim Kurulu', i.mudur_onaylayan or 'Islak imzalı karar', i.mudur_zamani,
-            'bad' if red else ('done' if i.durum == 'onaylandi' else ('now' if i.durum == 'yk' else ''))) }}
-  {% else %}
-    {{ adim('Bölge Müdürü', i.mudur_onaylayan or '', i.mudur_zamani,
-            'bad' if red and i.mudur_zamani else ('done' if i.durum in ['evrak','onaylandi'] else ('now' if i.durum in ['mudur','asistan'] else ''))) }}
-  {% endif %}
-  {{ adim('Sekreterya · imzalı evrak', i.evrak_tamamlayan or 'Çıktı, ıslak imza, tarama', i.evrak_zamani,
-          'done' if i.durum == 'onaylandi' else ('now' if i.durum in ['evrak','yk'] else '')) }}
+  {{ adim('Bölge Müdürü · sistem onayı', i.mudur_onaylayan or '', i.mudur_zamani,
+          'bad' if red and i.mudur_zamani and not i.evrak_zamani else ('done' if i.mudur_zamani and not red else ('now' if i.durum in ['mudur','asistan'] else ''))) }}
+  {{ adim('Sekreterya · ' ~ ('Yönetim Kurulu imzalı evrak' if mudur_izni else 'imzalı evrak'), i.evrak_tamamlayan or 'Çıktı, ıslak imza, tarama', i.evrak_zamani,
+          'done' if i.durum == 'onaylandi' else ('bad' if red and i.durum == 'reddedildi' and i.mudur_zamani and mudur_izni else ('now' if i.durum in ['evrak','yk'] else ''))) }}
 </div></div>
 {% endif %}
 
@@ -44,20 +39,20 @@
         <button class="btn danger" name="islem" value="birim_red" onclick="return confirm('Talep reddedilsin mi?')">Uygun değildir</button>
       </form></div>
     {% endif %}
-    {% if i.durum in ['mudur','asistan'] and yetki.mudur and not kendi %}
-    <div class="card alert-box"><h2>Bölge Müdürü kararı</h2>
-      <p class="small">Onayladığınızda izin, imzalı evrak için sekreteryaya düşer; evrak yüklenince süreç tamamlanır.</p>
+    {% if i.durum in ['mudur','asistan'] and yetki.mudur and (not kendi or mudur_izni) %}
+    <div class="card alert-box"><h2>{{ 'Kendi izniniz · sistem onayı' if kendi else 'Bölge Müdürü kararı' }}</h2>
+      <p class="small">{% if mudur_izni %}Sistem onayını siz verirsiniz; evrak, onaycı olarak Yönetim Kurulu imzasına çıkar ve sekreterya imzalı evrakı yükleyerek süreci tamamlar.{% else %}Onayladığınızda izin, imzalı evrak için sekreteryaya düşer; evrak yüklenince süreç tamamlanır.{% endif %}</p>
       <form method="post" action="/izin/{{ i.id }}/islem" class="inline-form">
         <input type="text" name="not" placeholder="Not / ret gerekçesi" style="min-width:240px">
         <button class="btn pri" name="islem" value="mudur_onay">Onayla</button>
-        <button class="btn danger" name="islem" value="mudur_red" onclick="return confirm('Talep reddedilsin mi?')">Reddet</button>
+        {% if not kendi %}<button class="btn danger" name="islem" value="mudur_red" onclick="return confirm('Talep reddedilsin mi?')">Reddet</button>{% endif %}
       </form></div>
     {% endif %}
     {% if i.durum in ['evrak','yk'] and yetki.sekreterya %}
     <div class="card alert-box"><h2>{{ 'Yönetim Kurulu onayı · sekreterya' if i.durum == 'yk' else 'Sekreterya · imzalı evrak' }}</h2>
       <ol class="small" style="margin:0 0 10px;padding-left:18px;line-height:1.8">
         <li><a href="/izin/{{ i.id }}/dilekce" target="_blank">Dilekçeyi</a> ve <a href="/izin/{{ i.id }}/form" target="_blank">formu</a> yazdırın.</li>
-        <li>{{ 'Yönetim Kurulu kararıyla imzalatın.' if i.durum == 'yk' else 'Talep eden, birim amiri ve Bölge Müdürüne ıslak imzalatın.' }}</li>
+        <li>{{ 'Bölge Müdürüne (talep eden) ve onaycı olarak Yönetim Kuruluna ıslak imzalatın.' if i.durum == 'yk' else 'Talep eden, birim amiri ve Bölge Müdürüne ıslak imzalatın.' }}</li>
         <li>Taranmış evrakı aşağıdaki <b>Belgeler</b> bölümünden yükleyin.</li>
         <li>Onayı tamamlayın; izin ilgilisine <b>onaylandı</b> olarak görünür.</li></ol>
       <form method="post" action="/izin/{{ i.id }}/islem" class="inline-form">
@@ -94,8 +89,10 @@
           <span class="small">{{ b.yukleyen }} · {{ b.yukleme|zaman }}</span></span>
         {% if yetki.sekreterya %}<form method="post" action="/belge/{{ b.id }}/sil" onsubmit="return confirm('Belge silinsin mi?')"><button class="btn sm danger">Sil</button></form>{% endif %}
       </div>{% else %}<p class="empty">Henüz evrak yüklenmedi.</p>{% endfor %}
-      {% if yetki.sekreterya or yetki.asistan %}
-      <form method="post" action="/izin/{{ i.id }}/belge" enctype="multipart/form-data" class="form-grid" style="margin-top:14px;grid-template-columns:1fr 1fr">
+      {% if (yetki.sekreterya or yetki.asistan) and not yuklenebilir %}
+      <p class="small" style="color:var(--warn);margin-top:12px">🔒 Bölge Müdürü bu izni sistemden onaylamadan taranmış evrak yüklenemez.</p>
+      {% elif yetki.sekreterya or yetki.asistan %}
+      <form method="post" action="/izin/{{ i.id }}/belge" enctype="multipart/form-data" class="form-grid" style="margin-top:14px;grid-template-columns:repeat(2,minmax(0,1fr))">
         <label class="f">Taranmış evrak (PDF / resim, birden çok seçilebilir)<input type="file" name="dosya" multiple required accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff"></label>
         <label class="f">Evrak türü<select name="evrak_turu">{% for k, v in EVRAK_TURU.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
         <label class="f" style="grid-column:span 2">Açıklama (isteğe bağlı)<input type="text" name="aciklama"></label>

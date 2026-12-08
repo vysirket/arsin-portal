@@ -32,15 +32,17 @@
         {% if not form_var %}<div style="color:var(--warn)">• İmzalı form yok</div>{% endif %}
         {% if not dilekce_var %}<div style="color:var(--warn)">• İmzalı dilekçe yok</div>{% endif %}
       {% elif not bl and i.durum == 'onaylandi' %}<span style="color:var(--warn)">Evrak yok</span>{% elif not bl %}—{% endif %}</td>
-    <td><form method="post" action="/izin/{{ i.id }}/belge" enctype="multipart/form-data" class="evrak-form">
+    <td>{% if i.kaynak == 'sistem' and not (i.durum in ['evrak','yk','onaylandi'] and i.mudur_zamani) %}
+      <span class="small" style="color:var(--warn)">🔒 Bölge Müdürü sistem onayı bekleniyor; onaydan sonra evrak yüklenebilir.</span>
+    {% else %}<form method="post" action="/izin/{{ i.id }}/belge" enctype="multipart/form-data" class="evrak-form">
       <input type="hidden" name="geri" value="evrak">
       <select name="evrak_turu">{% for k, v in EVRAK_TURU.items() %}<option value="{{ k }}" {{ 'selected' if (k == 'form' and not form_var) or (k == 'dilekce' and form_var and not dilekce_var) }}>{{ v }}</option>{% endfor %}</select>
       <input type="file" name="dosya" multiple accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff" required>
       {% if i.durum in ['evrak','yk'] %}<label class="cb small"><input type="checkbox" name="onayla"> Evrak tamam, onayı tamamla</label>{% endif %}
-      <button class="btn sm pri">Yükle</button></form></td>
+      <button class="btn sm pri">Yükle</button></form>{% endif %}</td>
   </tr>{% else %}<tr><td colspan="7" class="sub">İzin kaydı yok.</td></tr>{% endfor %}</tbody></table></div>
 
-<details class="card" style="margin-top:16px"><summary><b>Listede olmayan bir izin için evrak mı var?</b> <span class="small">Önce izni onaylı olarak ekleyin, sonra evrakını yükleyin.</span></summary>
+<details class="card" style="margin-top:16px"><summary><b>Listede olmayan geçmiş bir izin için evrak mı var?</b> <span class="small">Yalnız geçmiş tarihli, kâğıtta onaylanmış izinler için: önce izni ekleyin, sonra evrakını yükleyin. Bugün ve sonrası için sistemden talep açılmalıdır.</span></summary>
   <form method="post" action="/personel/{{ p.id }}/izin-ekle" class="form-grid" style="margin-top:12px;grid-template-columns:repeat(5,minmax(0,1fr))">
     <input type="hidden" name="geri" value="evrak">
     <label class="f">Tür<select name="tur">{% for k, v in IZIN_TURLERI.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>

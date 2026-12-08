@@ -274,3 +274,22 @@ details.islem[open] > summary::before { content: ""; position: fixed; inset: 0; 
 .nav-grup > summary .grup-rozet { margin-left: auto; margin-right: 8px; background: #d93a32; color: #fff; font-size: 11px; font-weight: 700;
   min-width: 20px; height: 20px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; letter-spacing: 0; }
 .nav-grup[open] > summary .grup-rozet { display: none; }
+
+/* sayfa rehberi (sayfanın üzerinde) */
+body.yardim-acik main { margin-right: 380px; min-width: 0; }
+#yardim-panel { position: fixed; top: 0; right: 0; bottom: 0; width: 370px; background: #fff; border-left: 1px solid var(--line); z-index: 9000;
+  box-shadow: -8px 0 24px rgba(0,0,0,.12); padding: 14px 16px; overflow-y: auto; }
+#yardim-panel .yp-ust { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 15px; }
+#yardim-panel .yp-kapat { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 4px 9px; cursor: pointer; }
+#yardim-panel .yp-ozet { color: var(--muted); font-size: 13px; margin: 8px 0 12px; }
+#yardim-panel .yp-not { color: var(--muted); font-size: 12px; margin-top: 12px; }
+.yp-oge { display: flex; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; margin-bottom: 8px; cursor: pointer; }
+.yp-oge:hover, .yp-oge.on { border-color: #e8a33d; box-shadow: 0 0 0 3px rgba(232,163,61,.2); }
+.yp-oge p { margin: 3px 0 0; font-size: 13px; }
+.yp-oge.yok { opacity: .55; cursor: default; }
+.yp-oge .yno, .y-isaret { flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; background: #e8a33d; color: #1d2b25; font: 700 13px system-ui, sans-serif;
+  display: inline-flex; align-items: center; justify-content: center; }
+.y-isaret { position: absolute; z-index: 8999; box-shadow: 0 2px 6px rgba(0,0,0,.35); border: 2px solid #fff; pointer-events: none; }
+.y-cerceve { outline: 2px dashed #e8a33d !important; outline-offset: 2px; }
+.y-vurgu { outline: 4px solid #e8a33d !important; outline-offset: 3px; }
+@media (max-width: 900px) { body.yardim-acik main { margin-right: 0; } #yardim-panel { width: 100%; top: auto; height: 55vh; border-left: 0; border-top: 1px solid var(--line); } }

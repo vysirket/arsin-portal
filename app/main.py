@@ -141,6 +141,7 @@ def sayfa(request: Request, ad: str, **ctx):
     anahtar = ad.rsplit("/", 1)[-1].replace(".html", "")
     if anahtar in yardim.YARDIM:
         ctx.setdefault("yardim_anahtar", anahtar)
+        ctx.setdefault("yardim_json", yardim.json_veri(anahtar))
     try:
         ctx.setdefault("onay_sayi", idari.onay_sayilari(u, y))
         ctx.setdefault("bildirimler", idari.bildirimlerim(u))
@@ -898,11 +899,9 @@ from . import sozlesme  # noqa: E402
 app.include_router(sozlesme.router)
 
 
-@app.get("/yardim", response_class=HTMLResponse)
-def yardim_sayfasi(request: Request, s: str = "", u: str = "/"):
-    """Sayfa yardımı: solda sayfanın canlı görünümü (numaralı), sağda her numaranın açıklaması."""
-    if s not in yardim.YARDIM:
-        return RedirectResponse("/", 303)
+@app.get("/yardim")
+def yardim_sayfasi(s: str = "", u: str = "/"):
+    """Eski bağlantılar için: sayfaya gidip rehberi açar (rehber artık sayfanın üzerinde açılır)."""
     if not u.startswith("/") or u.startswith("//") or u.startswith("/yardim"):
         u = "/"
-    return sayfa(request, "yardim.html", y_bilgi=yardim.YARDIM[s], y_ogeler=yardim.ogeler(s), y_url=u, aktif=request.query_params.get("a", ""))
+    return RedirectResponse(u + "#yardim", 303)

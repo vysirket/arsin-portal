@@ -28,7 +28,7 @@ AZAMI_BOYUT = 25 * 1024 * 1024
 IZIN_TURLERI = {"yillik": "Yıllık izin", "mazeret": "Mazeret izni", "ucretsiz": "Ücretsiz izin", "raporlu": "Raporlu", "diger": "Diğer"}
 KADEME = {"personel": "Personel", "birim_amiri": "Birim amiri / sorumlusu", "mudur": "Bölge Müdürü"}
 IZIN_DURUM = {"birim": "Birim amiri onayında", "asistan": "Bölge müdürü onayında", "mudur": "Bölge müdürü onayında",
-              "yk": "Yönetim Kurulu onayında", "evrak": "Onaylandı · imzalı evrak bekleniyor",
+              "yk": "Onaylandı · YK imzalı evrak bekleniyor", "evrak": "Onaylandı · imzalı evrak bekleniyor",
               "onaylandi": "Onaylandı", "reddedildi": "Reddedildi", "iptal": "İptal edildi"}
 BEKLEYEN = ("birim", "asistan", "mudur", "yk", "evrak")
 EVRAK_TURU = {"form": "İmzalı izin formu (FR.27 / FR.28)", "dilekce": "İmzalı dilekçe", "form_dilekce": "İmzalı form + dilekçe (tek dosya)",
@@ -79,6 +79,14 @@ def sayi_(v):
         return float(v) if v not in (None, "") else None
     except ValueError:
         return None
+
+
+def evrak_yuklenebilir(i: dict) -> bool:
+    """Sistem akışındaki izne taranmış evrak ancak Bölge Müdürü sistemden onay verdikten sonra yüklenebilir.
+    Excel'den aktarılan ya da elle işlenen geçmiş izinler arşiv kaydıdır, onlara her zaman yüklenebilir."""
+    if i.get("kaynak") != "sistem":
+        return True
+    return i["durum"] in ("evrak", "yk", "onaylandi") and bool(i.get("mudur_zamani"))
 
 
 def mudur_mu(personel_id: int | None) -> bool:
@@ -193,8 +201,7 @@ def onay_sayilari(u: dict | None, y: dict) -> dict:
         o["birim"] = q1("""SELECT count(*) AS n FROM izin i JOIN personel p ON p.id=i.personel_id
                            WHERE i.durum='birim' AND p.birim_sorumlusu_id=%s""", (u["personel_id"],))["n"]
     if y.get("mudur"):
-        o["mudur"] = q1("SELECT count(*) AS n FROM izin WHERE durum IN ('mudur','asistan') AND personel_id IS DISTINCT FROM %s",
-                        (u["personel_id"],))["n"]
+        o["mudur"] = q1("SELECT count(*) AS n FROM izin WHERE durum IN ('mudur','asistan')")["n"]
     if y.get("sekreterya"):
         o["evrak"] = q1("SELECT count(*) AS n FROM izin WHERE durum IN ('evrak','yk')")["n"]
     o["toplam"] = o["birim"] + o["mudur"] + o["evrak"]
@@ -309,8 +316,8 @@ async def izin_talep(request: Request):
     if cakisma:
         return RedirectResponse(geri + ("&" if "?" in geri else "?") + "hata=" + quote("Bu tarihlerde başka bir izin kaydı var."), 303)
     # Talebi birim amiri açtıysa birim onayı verilmiş sayılır; birim sorumlusu yoksa (birim amirleri, müdür) doğrudan asistana gider
-    if p["kademe"] == "mudur":
-        durum = "yk"                      # Bölge Müdürünün izni Yönetim Kurulu onayına
+    if p["kademe"] == "mudur" or mudur_mu(p["id"]):
+        durum = "mudur"                   # Bölge Müdürü kendi iznini sistemde kendisi onaylar; evrak Yönetim Kuruluna imzaya çıkar
     elif p["birim_sorumlusu_id"] and not amiri and not mudur_mu(p["birim_sorumlusu_id"]):
         durum = "birim"                   # birim amiri onaylayacak (amiri Bölge Müdürüyse bu aşama atlanır)
     else:
@@ -350,8 +357,7 @@ def izin_onay(request: Request):
     temel = """SELECT i.*, p.ad_soyad, p.gorev FROM izin i JOIN personel p ON p.id=i.personel_id WHERE """
     kuyruk = {
         "birim": q(temel + "i.durum='birim' AND p.birim_sorumlusu_id=%s ORDER BY i.talep_zamani", (u["personel_id"],)) if y["birim_onay"] else [],
-        "mudur": q(temel + "i.durum IN ('mudur','asistan') AND i.personel_id IS DISTINCT FROM %s ORDER BY i.talep_zamani", (u["personel_id"],))
-        if y["mudur"] else [],
+        "mudur": q(temel + "i.durum IN ('mudur','asistan') ORDER BY i.talep_zamani") if y["mudur"] else [],
         "evrak": q(temel + "i.durum='evrak' ORDER BY i.talep_zamani") if y["sekreterya"] else [],
         "yk": q(temel + "i.durum='yk' ORDER BY i.talep_zamani") if y["sekreterya"] or y["mudur"] else [],
         "surecte": q(temel + "i.durum IN ('birim','mudur','asistan','yk','evrak') ORDER BY i.talep_zamani") if y["sekreterya"] or y["mudur"] else [],
@@ -366,7 +372,7 @@ def izin_detay(request: Request, iid: int):
     i, kendi, sorumlu = izin_getir(request, iid)
     p, o = personel_durumu(i["personel_id"])
     hareketler = q("SELECT * FROM izin_hareket WHERE izin_id=%s ORDER BY zaman", (iid,))
-    return sayfa(request, "izin_detay.html", i=i, p=p, o=o, kendi=kendi, sorumlu=sorumlu, hareketler=hareketler,
+    return sayfa(request, "izin_detay.html", i=i, p=p, o=o, kendi=kendi, sorumlu=sorumlu, hareketler=hareketler, yuklenebilir=evrak_yuklenebilir(i),
                  belgeler=belgeler("izin", iid), aktif="izin_onay" if not kendi else "izinlerim",
                  hata=request.query_params.get("hata"), tamam=request.query_params.get("tamam"))
 
@@ -380,7 +386,8 @@ async def izin_islem(request: Request, iid: int):
     kim = u["ad_soyad"]
     yeni, log = None, None
     with pool.connection() as con:
-        if kendi and islem not in ("iptal",):
+        mudur_kendi = kendi and y["mudur"] and islem == "mudur_onay"
+        if kendi and islem not in ("iptal",) and not mudur_kendi:
             return RedirectResponse(f"/izin/{iid}?hata=" + quote("Kendi izin talebinizi onaylayamazsınız."), 303)
         if islem in ("birim_uygun", "birim_red") and i["durum"] == "birim" and (sorumlu or y["yonetici"]):
             if islem == "birim_uygun" and y["mudur"]:
@@ -396,8 +403,10 @@ async def izin_islem(request: Request, iid: int):
                 yeni, log = "reddedildi", "Birim amiri: Uygun değildir"
         elif islem in ("mudur_onay", "mudur_red") and i["durum"] in ("mudur", "asistan") and y["mudur"]:
             if islem == "mudur_onay":
-                con.execute("UPDATE izin SET durum='evrak', mudur_onaylayan=%s, mudur_zamani=now() WHERE id=%s", (kim, iid))
-                yeni, log = "evrak", "Bölge Müdürü onayladı; imzalı evrak için sekreteryaya düştü"
+                hedef = "yk" if (i["kademe"] == "mudur" or mudur_mu(i["personel_id"])) else "evrak"
+                con.execute("UPDATE izin SET durum=%s, mudur_onaylayan=%s, mudur_zamani=now() WHERE id=%s", (hedef, kim, iid))
+                yeni, log = hedef, ("Bölge Müdürü kendi iznini sistemde onayladı; evrak Yönetim Kurulu imzasına çıkacak" if hedef == "yk"
+                                    else "Bölge Müdürü onayladı; imzalı evrak için sekreteryaya düştü")
             else:
                 con.execute("UPDATE izin SET durum='reddedildi', mudur_onaylayan=%s, mudur_zamani=now(), red_nedeni=%s WHERE id=%s", (kim, not_ or None, iid))
                 yeni, log = "reddedildi", "Bölge Müdürü: Uygun değildir"
@@ -405,13 +414,11 @@ async def izin_islem(request: Request, iid: int):
             if not q1("SELECT 1 AS x FROM belge WHERE tablo='izin' AND kayit_id=%s", (iid,)):
                 return RedirectResponse(f"/izin/{iid}?hata=" + quote("Önce imzalı evrakı tarayıp yükleyin; sonra onayı tamamlayın.") + "#belgeler", 303)
             karar = (form.get("karar") or "").strip()
-            if i["durum"] == "yk":
-                con.execute("UPDATE izin SET mudur_onaylayan=%s, mudur_zamani=now() WHERE id=%s", ("Yönetim Kurulu" + (f" ({karar})" if karar else ""), iid))
             con.execute("UPDATE izin SET durum='onaylandi', evrak_tamamlayan=%s, evrak_zamani=now() WHERE id=%s", (kim, iid))
-            yeni, log = "onaylandi", ("Yönetim Kurulu onayı ve imzalı evrak işlendi" if i["durum"] == "yk" else "İmzalı evrak yüklendi, izin onaylandı")
+            yeni, log = "onaylandi", ("Yönetim Kurulu imzalı evrakı yüklendi, izin onaylandı" if i["durum"] == "yk" else "İmzalı evrak yüklendi, izin onaylandı")
             not_ = " · ".join(x for x in (karar and f"Karar: {karar}", not_) if x)
         elif islem == "yk_red" and i["durum"] == "yk" and y["sekreterya"]:
-            con.execute("UPDATE izin SET durum='reddedildi', mudur_onaylayan='Yönetim Kurulu', mudur_zamani=now(), red_nedeni=%s WHERE id=%s", (not_ or None, iid))
+            con.execute("UPDATE izin SET durum='reddedildi', red_nedeni=%s WHERE id=%s", (("Yönetim Kurulu: " + not_) if not_ else "Yönetim Kurulu uygun görmedi", iid))
             yeni, log = "reddedildi", "Yönetim Kurulu uygun görmedi"
         elif islem == "iptal" and i["durum"] not in ("reddedildi", "iptal") and ((kendi and i["durum"] in BEKLEYEN) or y["sekreterya"] or y["yonetici"]):
             con.execute("UPDATE izin SET durum='iptal' WHERE id=%s", (iid,))
@@ -430,6 +437,9 @@ async def izin_belge(request: Request, iid: int):
     form = await request.form()
     kim = u_(request)["ad_soyad"]
     geri = f"/izin-evrak?p={i['personel_id']}#i{iid}" if form.get("geri") == "evrak" else f"/izin/{iid}#belgeler"
+    if not evrak_yuklenebilir(i):
+        ayr0 = "&" if "?" in geri.split("#")[0] else "?"
+        return RedirectResponse(geri.replace("#", f"{ayr0}hata=" + quote("Bölge Müdürü bu izni sistemden onaylamadan evrak yüklenemez.") + "#", 1), 303)
     ayr = "&" if "?" in geri.split("#")[0] else "?"
     onaylandi = False
     dosyalar = [d for d in form.getlist("dosya") if getattr(d, "filename", None)]
@@ -443,8 +453,6 @@ async def izin_belge(request: Request, iid: int):
     with pool.connection() as con:
         hareket(con, iid, kim, f"{len(dosyalar)} belge yüklendi", form.get("aciklama"))
         if form.get("onayla") == "on" and i["durum"] in ("evrak", "yk"):
-            if i["durum"] == "yk":
-                con.execute("UPDATE izin SET mudur_onaylayan='Yönetim Kurulu (ıslak imza)', mudur_zamani=now() WHERE id=%s", (iid,))
             con.execute("UPDATE izin SET durum='onaylandi', evrak_tamamlayan=%s, evrak_zamani=now() WHERE id=%s", (kim, iid))
             hareket(con, iid, kim, "İmzalı evrak yüklendi, izin onaylandı")
             onaylandi = True
@@ -930,6 +938,9 @@ async def personel_izin_ekle(request: Request, pid: int):
     gun = sayi_(f.get("gun")) or (ih.is_gunu(bas, bit, tatiller()) if bas and bit else 0)
     if not bas or not gun:
         return RedirectResponse(f"/personel/{pid}?hata=" + quote("Tarih ve gün sayısı gerekli."), 303)
+    if (bit or bas) >= date.today():
+        hata = "Elle yalnız geçmiş tarihli (kâğıtta onaylanmış) izin işlenebilir. Bugün ve sonrası için sistemden talep açılmalı; Bölge Müdürü onayından sonra evrak yüklenir."
+        return RedirectResponse((f"/izin-evrak?p={pid}&hata=" if f.get("geri") == "evrak" else f"/personel/{pid}?hata=") + quote(hata), 303)
     kim = u_(request)["ad_soyad"]
     with pool.connection() as con:
         iid = con.execute("""INSERT INTO izin (personel_id, tur, baslangic, bitis, gun, neden, durum, kaynak, talep_eden, mudur_onaylayan, mudur_zamani)

@@ -105,13 +105,63 @@
   </main>
 </div>
 {% if yardim_anahtar is defined and yardim_anahtar %}
+<script type="application/json" id="yardim-veri">{{ yardim_json|safe }}</script>
 <script>
 (function(){
+  const veri = JSON.parse(document.getElementById('yardim-veri').textContent);
   const h = document.querySelector('main .head h1, main .fhead h1'); if (!h) return;
-  const a = document.createElement('a');
-  a.href = '/yardim?s={{ yardim_anahtar }}&a={{ aktif or '' }}&u=' + encodeURIComponent(location.pathname + location.search);
-  a.className = 'yardim-i'; a.title = 'Bu sayfa hakkında bilgi'; a.textContent = 'i';
-  h.appendChild(a);
+  const ib = document.createElement('a'); ib.href = '#yardim'; ib.className = 'yardim-i'; ib.title = 'Bu sayfa hakkında bilgi'; ib.textContent = 'i';
+  h.appendChild(ib);
+  let acik = false, isaretler = [], panel = null;
+  function bul(sec, metin){
+    let l = []; try { l = [...document.querySelectorAll(sec)]; } catch(e){ return null; }
+    l = l.filter(e => !e.closest('#yardim-panel') && (e.offsetParent !== null || e.getClientRects().length));
+    if (metin) l = l.filter(e => (e.textContent||'').toLocaleLowerCase('tr').includes(metin.toLocaleLowerCase('tr')));
+    return l[0] || null;
+  }
+  function yerlestir(){
+    isaretler.forEach(({el, m}) => { if (!el) return; const r = el.getBoundingClientRect();
+      m.style.left = Math.max(2, r.left + scrollX - 12) + 'px'; m.style.top = Math.max(2, r.top + scrollY - 12) + 'px'; });
+  }
+  function kapat(){
+    acik = false; document.body.classList.remove('yardim-acik');
+    isaretler.forEach(({el, m}) => { m.remove(); el && el.classList.remove('y-cerceve', 'y-vurgu'); }); isaretler = [];
+    panel && panel.remove(); panel = null;
+    if (location.hash === '#yardim') history.replaceState(null, '', location.pathname + location.search);
+  }
+  function ac(){
+    if (acik) return; acik = true; document.body.classList.add('yardim-acik');
+    document.querySelectorAll('.nav-grup').forEach(g => {});
+    panel = document.createElement('aside'); panel.id = 'yardim-panel';
+    panel.innerHTML = `<div class="yp-ust"><b>ⓘ ${veri.baslik} · sayfa rehberi</b><button type="button" class="yp-kapat" title="Kapat">✕</button></div>
+      <p class="yp-ozet">${veri.ozet}</p><div class="yp-liste"></div>
+      <p class="yp-not">Numaralı yerler bu sayfadaki düğme ve alanlardır. Bir açıklamaya tıklayınca ilgili yer vurgulanır.</p>`;
+    const liste = panel.querySelector('.yp-liste');
+    veri.ogeler.forEach(o => {
+      const el = bul(o.sec, o.metin);
+      const k = document.createElement('div'); k.className = 'yp-oge' + (el ? '' : ' yok');
+      k.innerHTML = `<span class="yno">${o.no}</span><div><b></b><p></p>${el ? '' : '<span class="small">Bu kayıtta / yetkinizle şu an görünmüyor.</span>'}</div>`;
+      k.querySelector('b').textContent = o.baslik; k.querySelector('p').textContent = o.aciklama;
+      liste.appendChild(k);
+      if (el) {
+        el.classList.add('y-cerceve');
+        const m = document.createElement('div'); m.className = 'y-isaret'; m.textContent = o.no; document.body.appendChild(m);
+        isaretler.push({el, m});
+        k.addEventListener('click', () => {
+          document.querySelectorAll('.y-vurgu').forEach(x => x.classList.remove('y-vurgu'));
+          panel.querySelectorAll('.yp-oge.on').forEach(x => x.classList.remove('on')); k.classList.add('on');
+          el.classList.add('y-vurgu'); el.scrollIntoView({behavior: 'smooth', block: 'center'});
+        });
+      }
+    });
+    panel.querySelector('.yp-kapat').addEventListener('click', kapat);
+    document.body.appendChild(panel); yerlestir();
+  }
+  ib.addEventListener('click', e => { e.preventDefault(); acik ? kapat() : ac(); });
+  addEventListener('resize', () => acik && yerlestir());
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && acik) kapat(); });
+  document.addEventListener('toggle', () => acik && setTimeout(yerlestir, 50), true);
+  if (location.hash === '#yardim') ac();
 })();
 </script>
 {% endif %}

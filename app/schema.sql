@@ -413,7 +413,7 @@ DO $$ BEGIN
   ALTER TABLE personel DROP CONSTRAINT IF EXISTS personel_kademe_check;
   ALTER TABLE personel ADD CONSTRAINT personel_kademe_check CHECK (kademe IN ('personel','birim_amiri','mudur'));
   ALTER TABLE izin DROP CONSTRAINT IF EXISTS izin_durum_check;
-  ALTER TABLE izin ADD CONSTRAINT izin_durum_check CHECK (durum IN ('birim','asistan','mudur','yk','onaylandi','reddedildi','iptal'));
+  ALTER TABLE izin ADD CONSTRAINT izin_durum_check CHECK (durum IN ('birim','asistan','mudur','yk','evrak','onaylandi','reddedildi','iptal'));
 END $$;
 INSERT INTO ayar (anahtar, deger) VALUES
  ('on_yazi_mudur', 'Bölge Müdürümüz {ad_soyad}, {bas} – {bit} tarihleri arasında {gun} iş günü yıllık ücretli izin kullanmak istemektedir.
@@ -492,3 +492,7 @@ FROM personel p
 WHERE p.id=i.personel_id AND i.durum='birim' AND p.birim_sorumlusu_id IS NOT NULL
   AND EXISTS (SELECT 1 FROM personel a WHERE a.id=p.birim_sorumlusu_id AND (a.kademe='mudur'
               OR EXISTS (SELECT 1 FROM kullanici k WHERE k.personel_id=a.id AND k.aktif AND k.izin_rol='mudur')));
+
+-- ===================== v11: müdür kendi iznini sistemde onaylar, evrak YK imzasına çıkar =====================
+-- Henüz Bölge Müdürü sistem onayı almamış 'yk' kayıtları müdür onayına döner (evrak ancak sistem onayından sonra yüklenir)
+UPDATE izin SET durum='mudur' WHERE durum='yk' AND mudur_zamani IS NULL;

@@ -17,7 +17,7 @@
 {% block icerik %}
 <div class="head"><div><h1>İzin onayları</h1>
   <p>Akış: Talep → Birim amiri → Bölge Müdürü → Sekreterya (çıktı, ıslak imza, taranmış evrak) → <b style="color:var(--ok)">Onaylandı</b>.
-     Bölge Müdürünün izni Yönetim Kuruluna gider. Bir talep onay ya da ret verilene kadar burada kalır.</p></div></div>
+     Bölge Müdürü kendi iznini sistemde onaylar; evrakta onaycı Yönetim Kuruludur. Bölge Müdürü sistemden onaylamadan hiçbir izne evrak yüklenemez. Bir talep onay ya da ret verilene kadar burada kalır.</p></div></div>
 <div class="stack">
   {% if yetki.birim_onay %}
   <div class="card"><h2>Birim amiri onayınızı bekleyenler <span class="pill {{ 'sayi-kirmizi' if kuyruk.birim else 'kapali' }}">{{ kuyruk.birim|length }}</span></h2>
@@ -33,8 +33,8 @@
     {{ tablo(kuyruk.evrak, 'Evrakı bekleyen izin yok.', 'Evrak yükle') }}</div>
   {% endif %}
   {% if yetki.sekreterya or yetki.mudur %}
-  <div class="card"><h2>Yönetim Kurulu onayında (Bölge Müdürü izni) <span class="pill {{ 'sayi-kirmizi' if kuyruk.yk else 'kapali' }}">{{ kuyruk.yk|length }}</span></h2>
-    <p class="small" style="margin-top:-6px">Sekreterya formu Yönetim Kurulu kararıyla imzalatır, taranmış evrakı yükleyip onayı tamamlar.</p>
+  <div class="card"><h2>Bölge Müdürü izni · YK imzalı evrak bekleniyor <span class="pill {{ 'sayi-kirmizi' if kuyruk.yk else 'kapali' }}">{{ kuyruk.yk|length }}</span></h2>
+    <p class="small" style="margin-top:-6px">Bölge Müdürü kendi iznini sistemde onayladı. Sekreterya evrakı Yönetim Kuruluna imzalatır, taranmış evrakı yükleyip onayı tamamlar.</p>
     {{ tablo(kuyruk.yk, 'Yönetim Kurulu onayında talep yok.') }}</div>
   <details class="card"><summary><b>Süreçteki tüm talepler ({{ kuyruk.surecte|length }})</b></summary>{{ tablo(kuyruk.surecte, 'Süreçte talep yok.') }}</details>
   {% endif %}

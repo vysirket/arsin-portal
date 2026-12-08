@@ -57,11 +57,11 @@
       <h3 style="margin-top:14px">Çevre</h3>
       <label class="cb"><input type="checkbox" name="cevre_danismani_var" {{ 'checked' if f.cevre_danismani_var }}> Çevre danışmanı var</label>
       <label class="cb"><input type="checkbox" name="geri_donusum_var" {{ 'checked' if f.geri_donusum_var }}> Geri dönüşüm firması var</label>
-      <div class="form-grid" style="grid-template-columns:1fr 1fr;margin-top:10px">{{ inp('cevre_danismani', 'Çevre danışmanı firma adı') }}{{ inp('geri_donusum_firmasi', 'Geri dönüşüm firması adı') }}</div>
+      <div class="form-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px">{{ inp('cevre_danismani', 'Çevre danışmanı firma adı') }}{{ inp('geri_donusum_firmasi', 'Geri dönüşüm firması adı') }}</div>
     </div>
     <div class="card">
       <h2>İstihdam ve abonelikler</h2>
-      <div class="form-grid" style="grid-template-columns:1fr 1fr">
+      <div class="form-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
         {{ num('calisan_sayisi', 'Çalışan sayısı') }}{{ num('kadin_calisan', 'Kadın çalışan') }}
         {{ num('universite_mezunu', 'Üniversite mezunu') }}{{ num('engelli_calisan', 'Engelli çalışan') }}
         {{ inp('elektrik_abone_no', 'Elektrik abone no') }}{{ inp('su_abone_no', 'Su abone no') }}

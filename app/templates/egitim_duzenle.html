@@ -5,7 +5,7 @@
 <h1 style="margin-top:6px">{{ 'Eğitim / toplantı kaydı' if e.id else 'Yeni eğitim / toplantı' }}</h1></div></div>
 <form method="post" action="/egitimler/kaydet" class="card" style="max-width:760px">
   <input type="hidden" name="id" value="{{ e.id or '' }}">
-  <div class="form-grid" style="grid-template-columns:1fr 1fr">
+  <div class="form-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
     <label class="f">Tarih<input type="date" name="baslangic" value="{{ e.baslangic or '' }}" required></label>
     <label class="f">Katılımcı sayısı<input type="number" min="0" name="katilimci_sayisi" value="{{ e.katilimci_sayisi if e.katilimci_sayisi is not none else '' }}"></label>
     <label class="f w2" style="grid-column:span 2">Firma / Kurum adı<input type="text" name="firma_adi" value="{{ e.firma_adi or '' }}"></label>

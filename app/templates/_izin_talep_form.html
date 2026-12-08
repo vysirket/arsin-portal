@@ -1,4 +1,4 @@
-<form method="post" action="/izin/talep" class="form-grid izin-form" style="grid-template-columns:1fr 1fr">
+<form method="post" action="/izin/talep" class="form-grid izin-form" style="grid-template-columns:repeat(2,minmax(0,1fr))">
   {% if form_personel %}<input type="hidden" name="personel_id" value="{{ form_personel }}">{% endif %}
   {% if geri_izinlerim is defined and geri_izinlerim %}<input type="hidden" name="geri" value="izinlerim">{% endif %}
   <label class="f" style="grid-column:span 2">İzin türü

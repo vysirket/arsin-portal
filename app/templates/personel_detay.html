@@ -54,7 +54,7 @@
 
     <div class="card"><h2>Geçmiş / kâğıt izni işle</h2>
       <p class="small" style="margin-top:-6px">Önceden ıslak imzayla onaylanmış izni doğrudan onaylı olarak kaydeder.</p>
-      <form method="post" action="/personel/{{ p.id }}/izin-ekle" class="form-grid" style="grid-template-columns:1fr 1fr">
+      <form method="post" action="/personel/{{ p.id }}/izin-ekle" class="form-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
         <label class="f">Tür<select name="tur">{% for k, v in IZIN_TURLERI.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
         <label class="f">Gün (boşsa hesaplanır)<input type="text" name="gun" inputmode="decimal"></label>
         <label class="f">Başlangıç<input type="date" name="baslangic" required></label>

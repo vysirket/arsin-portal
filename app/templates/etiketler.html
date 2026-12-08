@@ -17,7 +17,7 @@
     <label class="choice"><input type="radio" name="olcu" value="{{ k }}" {{ 'checked' if loop.first }}><span><b>{{ o[0].split(' (')[0] }}</b><span class="small">{{ o[0].split('(')[1].rstrip(')') }}</span></span></label>
     {% endfor %}
   </div>
-  <div class="form-grid" style="margin-top:16px;grid-template-columns:1fr 1fr">
+  <div class="form-grid" style="margin-top:16px;grid-template-columns:repeat(2,minmax(0,1fr))">
     <label class="cb"><input type="checkbox" name="yetkili" checked> Firma etiketlerinde “Sn. yetkili adı” satırı olsun</label>
     <label class="f">Yarım kalmış sayfada atlanacak etiket sayısı<input type="number" name="bos" value="0" min="0" max="23"></label>
   </div>
