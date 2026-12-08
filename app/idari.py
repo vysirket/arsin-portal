@@ -81,6 +81,11 @@ def sayi_(v):
         return None
 
 
+def iptal_edebilir(i: dict, u: dict, y: dict) -> bool:
+    """İzni yalnız Bölge Müdürü ya da personelin birim amiri iptal edebilir."""
+    return bool(y.get("mudur") or (u.get("personel_id") and i.get("birim_sorumlusu_id") == u["personel_id"]))
+
+
 def evrak_yuklenebilir(i: dict) -> bool:
     """Sistem akışındaki izne taranmış evrak ancak Bölge Müdürü sistemden onay verdikten sonra yüklenebilir.
     Excel'den aktarılan ya da elle işlenen geçmiş izinler arşiv kaydıdır, onlara her zaman yüklenebilir."""
@@ -165,12 +170,12 @@ def izin_bildir(izin_id: int):
     ozet = (f"{i['ad_soyad']} · {IZIN_TURLERI[i['tur']]} · {ih_t(i['baslangic'])}"
             + (f" – {ih_t(i['bitis'])}" if i["bitis"] and i["bitis"] != i["baslangic"] else "") + f" · {float(i['gun']):g} gün")
     link_yol = f"/izin/{izin_id}"
-    if i["durum"] in ("onaylandi", "reddedildi"):
+    if i["durum"] in ("onaylandi", "reddedildi", "iptal"):
         alicilar = [r["id"] for r in q("SELECT id FROM kullanici WHERE aktif AND personel_id IN (%s, %s)",
                                        (i["personel_id"], i["birim_sorumlusu_id"] or 0))]
         alicilar.append(i.get("talep_eden_id"))
-        sonuc = "onaylandı" if i["durum"] == "onaylandi" else "reddedildi"
-        bildirim_ekle(alicilar, f"İzin {sonuc}: {ozet}" + (f" — Gerekçe: {i['red_nedeni']}" if i["red_nedeni"] else ""),
+        sonuc = {"onaylandi": "onaylandı", "reddedildi": "reddedildi", "iptal": "iptal edildi"}[i["durum"]]
+        bildirim_ekle(alicilar, f"İzin {sonuc}: {ozet}" + (f" — {i['red_nedeni']}" if i["red_nedeni"] else ""),
                       link_yol, "onay" if i["durum"] == "onaylandi" else "red")
     if not eposta.ayarli():
         return
@@ -373,6 +378,7 @@ def izin_detay(request: Request, iid: int):
     p, o = personel_durumu(i["personel_id"])
     hareketler = q("SELECT * FROM izin_hareket WHERE izin_id=%s ORDER BY zaman", (iid,))
     return sayfa(request, "izin_detay.html", i=i, p=p, o=o, kendi=kendi, sorumlu=sorumlu, hareketler=hareketler, yuklenebilir=evrak_yuklenebilir(i),
+                 iptal_yetkisi=iptal_edebilir(i, u_(request), request.state.yetki),
                  belgeler=belgeler("izin", iid), aktif="izin_onay" if not kendi else "izinlerim",
                  hata=request.query_params.get("hata"), tamam=request.query_params.get("tamam"))
 
@@ -420,8 +426,12 @@ async def izin_islem(request: Request, iid: int):
         elif islem == "yk_red" and i["durum"] == "yk" and y["sekreterya"]:
             con.execute("UPDATE izin SET durum='reddedildi', red_nedeni=%s WHERE id=%s", (("Yönetim Kurulu: " + not_) if not_ else "Yönetim Kurulu uygun görmedi", iid))
             yeni, log = "reddedildi", "Yönetim Kurulu uygun görmedi"
-        elif islem == "iptal" and i["durum"] not in ("reddedildi", "iptal") and ((kendi and i["durum"] in BEKLEYEN) or y["sekreterya"] or y["yonetici"]):
-            con.execute("UPDATE izin SET durum='iptal' WHERE id=%s", (iid,))
+        elif islem == "iptal" and i["durum"] not in ("reddedildi", "iptal") and iptal_edebilir(i, u, y):
+            if q1("SELECT 1 AS x FROM belge WHERE tablo='izin' AND kayit_id=%s", (iid,)):
+                return RedirectResponse(f"/izin/{iid}?hata=" + quote("Bu izne yüklenmiş evrak var. İptal için önce yüklenen evraklar sistemden silinmelidir (Belgeler bölümü).") + "#belgeler", 303)
+            if not not_:
+                return RedirectResponse(f"/izin/{iid}?hata=" + quote("İptal gerekçesi yazılmalı."), 303)
+            con.execute("UPDATE izin SET durum='iptal', red_nedeni=%s WHERE id=%s", ("İptal: " + not_, iid))
             yeni, log = "iptal", "İptal edildi"
         if not log:
             return RedirectResponse(f"/izin/{iid}?hata=" + quote("Bu işlem şu aşamada yapılamaz ya da yetkiniz yok."), 303)
@@ -636,6 +646,8 @@ def belge_sil(request: Request, bid: int):
         os.remove(tam)
     with pool.connection() as con:
         con.execute("DELETE FROM belge WHERE id=%s", (bid,))
+        if b["tablo"] == "izin":
+            hareket(con, b["kayit_id"], u_(request)["ad_soyad"], "Evrak silindi", f"{b['dosya_adi']} ({b['yukleme']:%d.%m.%Y %H:%M} yüklenmişti)")
     if b["tablo"] == "izin":
         return RedirectResponse(f"/izin/{b['kayit_id']}#belgeler", 303)
     if b["tablo"] == "sozlesme_odeme":

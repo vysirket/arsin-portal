@@ -73,13 +73,22 @@
         {% if i.neden %}<dt>{{ 'Mazeret nedeni' if i.tur=='mazeret' else 'Açıklama' }}</dt><dd>{{ i.neden }}</dd>{% endif %}
         {% if i.izin_adresi %}<dt>İzin adresi</dt><dd>{{ i.izin_adresi }}</dd>{% endif %}
         {% if i.izin_telefonu %}<dt>İrtibat telefonu</dt><dd>{{ i.izin_telefonu }}</dd>{% endif %}
-        {% if i.red_nedeni %}<dt>Ret gerekçesi</dt><dd>{{ i.red_nedeni }}</dd>{% endif %}
+        {% if i.red_nedeni %}<dt>Gerekçe</dt><dd>{{ i.red_nedeni }}</dd>{% endif %}
         <dt>Talebi açan</dt><dd>{{ i.talep_eden or '—' }}</dd>
         <dt>Kaynak</dt><dd>{{ i.kaynak }}</dd>
       </dl>
-      {% if i.durum not in ['reddedildi','iptal'] and ((kendi and i.durum in ['birim','mudur','asistan','yk']) or yetki.sekreterya or yetki.yonetici) %}
-      <form method="post" action="/izin/{{ i.id }}/islem" style="margin-top:12px" onsubmit="return confirm('İzin iptal edilsin mi?')">
-        <button class="btn sm danger" name="islem" value="iptal">İzni iptal et</button></form>
+      {% if i.durum not in ['reddedildi','iptal'] and iptal_yetkisi %}
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
+        {% if belgeler %}
+          <p class="small" style="color:var(--warn);margin:0">🔒 Bu izne {{ belgeler|length }} evrak yüklenmiş. İzni iptal etmek için önce yüklenen evraklar sistemden silinmelidir
+            {% if not yetki.sekreterya %}(evrak silme sekreteryadadır){% endif %}.</p>
+        {% else %}
+          <form method="post" action="/izin/{{ i.id }}/islem" class="inline-form" onsubmit="return confirm('İzin iptal edilsin mi? Bu işlem geri alınamaz.')">
+            <input type="text" name="not" placeholder="İptal gerekçesi" required style="min-width:240px">
+            <button class="btn sm danger" name="islem" value="iptal">İzni iptal et</button></form>
+        {% endif %}
+        <p class="small" style="margin:6px 0 0">İzni yalnız Bölge Müdürü ya da personelin birim amiri iptal edebilir.</p>
+      </div>
       {% endif %}
     </div>
 
@@ -87,7 +96,7 @@
       {% for b in belgeler %}<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)">
         <span>📎 <a href="/belge/{{ b.id }}?goster=1" target="_blank">{{ b.dosya_adi }}</a> {% if b.tur in EVRAK_TURU %}<span class="tag">{{ EVRAK_TURU[b.tur] }}</span>{% endif %}
           <span class="small">{{ b.yukleyen }} · {{ b.yukleme|zaman }}</span></span>
-        {% if yetki.sekreterya %}<form method="post" action="/belge/{{ b.id }}/sil" onsubmit="return confirm('Belge silinsin mi?')"><button class="btn sm danger">Sil</button></form>{% endif %}
+        {% if yetki.sekreterya %}<form method="post" action="/belge/{{ b.id }}/sil" onsubmit="return confirm('Evrak sistemden silinsin mi? Silme işlemi izin geçmişine yazılır.')"><button class="btn sm danger">Sil</button></form>{% endif %}
       </div>{% else %}<p class="empty">Henüz evrak yüklenmedi.</p>{% endfor %}
       {% if (yetki.sekreterya or yetki.asistan) and not yuklenebilir %}
       <p class="small" style="color:var(--warn);margin-top:12px">🔒 Bölge Müdürü bu izni sistemden onaylamadan taranmış evrak yüklenemez.</p>
