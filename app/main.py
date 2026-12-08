@@ -19,7 +19,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import guvenlik
+from . import guvenlik, yardim
 from .db import pool, q, q1
 
 HERE = os.path.dirname(__file__)
@@ -135,6 +135,9 @@ def yetkiler(u: dict | None) -> dict:
 def sayfa(request: Request, ad: str, **ctx):
     ctx.setdefault("aktif", ad.split("/")[0].replace(".html", ""))
     u, y = getattr(request.state, "u", None), getattr(request.state, "yetki", {})
+    anahtar = ad.rsplit("/", 1)[-1].replace(".html", "")
+    if anahtar in yardim.YARDIM:
+        ctx.setdefault("yardim_anahtar", anahtar)
     try:
         ctx.setdefault("onay_sayi", idari.onay_sayilari(u, y))
         ctx.setdefault("bildirimler", idari.bildirimlerim(u))
@@ -890,3 +893,13 @@ from . import idari  # noqa: E402  (main içindeki yardımcıları kullanır)
 app.include_router(idari.router)
 from . import sozlesme  # noqa: E402
 app.include_router(sozlesme.router)
+
+
+@app.get("/yardim", response_class=HTMLResponse)
+def yardim_sayfasi(request: Request, s: str = "", u: str = "/"):
+    """Sayfa yardımı: solda sayfanın canlı görünümü (numaralı), sağda her numaranın açıklaması."""
+    if s not in yardim.YARDIM:
+        return RedirectResponse("/", 303)
+    if not u.startswith("/") or u.startswith("//") or u.startswith("/yardim"):
+        u = "/"
+    return sayfa(request, "yardim.html", y_bilgi=yardim.YARDIM[s], y_ogeler=yardim.ogeler(s), y_url=u, aktif=request.query_params.get("a", ""))

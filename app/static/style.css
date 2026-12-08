@@ -262,3 +262,8 @@ details.islem[open] > summary::before { content: ""; position: fixed; inset: 0; 
 .islem-panel h3 { font-size: 13px; margin: 14px 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .odeme-form { grid-template-columns: repeat(3, minmax(0,1fr)); }
 .kalem.card { padding: 14px 16px; }
+
+/* v10: sayfa yardımı */
+.yardim-i { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-left: 10px; vertical-align: 3px;
+  border-radius: 50%; border: 1.5px solid var(--accent-2); color: var(--accent-2); font: italic 700 13px Georgia, serif; text-decoration: none; }
+.yardim-i:hover { background: var(--accent-2); color: #fff; }

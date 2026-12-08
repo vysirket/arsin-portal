@@ -104,5 +104,16 @@
     {% block icerik %}{% endblock %}
   </main>
 </div>
+{% if yardim_anahtar is defined and yardim_anahtar %}
+<script>
+(function(){
+  const h = document.querySelector('main .head h1, main .fhead h1'); if (!h) return;
+  const a = document.createElement('a');
+  a.href = '/yardim?s={{ yardim_anahtar }}&a={{ aktif or '' }}&u=' + encodeURIComponent(location.pathname + location.search);
+  a.className = 'yardim-i'; a.title = 'Bu sayfa hakkında bilgi'; a.textContent = 'i';
+  h.appendChild(a);
+})();
+</script>
+{% endif %}
 </body>
 </html>
